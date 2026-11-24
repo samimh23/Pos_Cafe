@@ -245,16 +245,18 @@ void main() {
     });
     Future<int> send() async {
       final ts = DateTime.now().millisecondsSinceEpoch;
+      // Like a real tablet: encrypted for this café and moment, then signed.
+      final sealed = await LanCipher(lanKey).seal(body, context: LanContext.request('/hub/command', 'tab-2', ts));
       final sig = await LanSigner(
         lanKey,
-      ).sign(method: 'POST', path: '/hub/command', deviceId: 'tab-2', timestampMs: ts, body: body);
+      ).sign(method: 'POST', path: '/hub/command', deviceId: 'tab-2', timestampMs: ts, body: sealed);
       final http = HttpClient();
       final req = await http.postUrl(Uri.parse('http://127.0.0.1:${server.port}/hub/command'));
       req.headers
         ..set(HubProtocol.deviceHeader, 'tab-2')
         ..set(HubProtocol.timestampHeader, '$ts')
         ..set(HubProtocol.signatureHeader, sig);
-      req.write(body);
+      req.write(sealed);
       final res = await req.close();
       await res.drain<void>();
       http.close(force: true);

@@ -61,3 +61,69 @@ abstract final class HubProtocol {
   static const timestampHeader = 'x-kahwti-ts';
   static const signatureHeader = 'x-kahwti-sig';
 }
+
+/// Encrypts what tablets and the main POS say to each other on the café Wi-Fi
+/// (AES-256-GCM, the cipher of HTTPS). Someone else on the Wi-Fi can't read orders,
+/// tables or staff names, and can't change a message without it being refused.
+///
+/// The key is derived from the café's LAN key (HKDF-SHA256), which only POS paired
+/// to this café receive from the cloud. Each message is bound to a [context]
+/// (direction, endpoint, tablet, time): a captured message can't be replayed
+/// elsewhere — e.g. an answer can't be passed off as a command.
+///
+/// Sealed text: "k1." + base64url(nonce 12 bytes | ciphertext | tag 16 bytes).
+class LanCipher {
+  LanCipher(String lanKey) : _key = _keys.putIfAbsent(lanKey, () => _derive(lanKey));
+
+  static const prefix = 'k1.';
+  static final _algo = AesGcm.with256bits();
+  static final _keys = <String, Future<SecretKey>>{};
+  final Future<SecretKey> _key;
+
+  static Future<SecretKey> _derive(String lanKey) => Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
+    secretKey: SecretKey(utf8.encode(lanKey)),
+    nonce: utf8.encode('kahwti-lan'),
+    info: utf8.encode('aes-256-gcm v1'),
+  );
+
+  static bool isSealed(String text) => text.startsWith(prefix);
+
+  Future<String> seal(String plain, {required String context}) async {
+    final box = await _algo.encrypt(
+      utf8.encode(plain),
+      secretKey: await _key,
+      nonce: _algo.newNonce(), // random 96-bit nonce per message
+      aad: utf8.encode(context),
+    );
+    return '$prefix${base64Url.encode(box.concatenation()).replaceAll('=', '')}';
+  }
+
+  /// The plain text, or [LanCipherException] if it isn't sealed with this café's key
+  /// for this exact [context] (or was changed on the way).
+  Future<String> open(String sealed, {required String context}) async {
+    if (!isSealed(sealed)) throw const LanCipherException('message non chiffré');
+    try {
+      final data = base64Url.decode(base64Url.normalize(sealed.substring(prefix.length)));
+      final box = SecretBox.fromConcatenation(data, nonceLength: 12, macLength: 16);
+      return utf8.decode(await _algo.decrypt(box, secretKey: await _key, aad: utf8.encode(context)));
+    } on LanCipherException {
+      rethrow;
+    } catch (_) {
+      throw const LanCipherException('message illisible ou modifié');
+    }
+  }
+}
+
+class LanCipherException implements Exception {
+  const LanCipherException(this.message);
+  final String message;
+  @override
+  String toString() => 'LanCipherException: $message';
+}
+
+/// What each sealed message is bound to (both sides build the same text).
+abstract final class LanContext {
+  static String request(String path, String deviceId, int ts) => 'req|$path|$deviceId|$ts';
+  static String response(String path, String deviceId, int ts) => 'res|$path|$deviceId|$ts';
+  static String live(String deviceId) => 'live|$deviceId';
+}

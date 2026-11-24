@@ -175,12 +175,17 @@ class HubClient {
     _set(HubLink(HubLinkState.connected, address: address));
     try {
       await for (final msg in ws) {
-        final json = jsonDecode(msg as String) as Map<String, dynamic>;
+        // Encrypted for this tablet: unreadable for anyone else on the Wi-Fi.
+        final info = await _lanInfo();
+        if (info == null) break;
+        final plain = await LanCipher(info.lanKey).open(msg as String, context: LanContext.live(_identity.deviceId));
+        final json = jsonDecode(plain) as Map<String, dynamic>;
         if (json['type'] == 'snapshot') await _mirror.apply(json);
       }
     } catch (_) {
-      // connection lost
+      // connection lost, or a message that isn't ours (wrong key / an old main POS)
     }
+    await ws.close();
     _ws = null;
     _set(const HubLink(HubLinkState.connecting));
   }
@@ -193,8 +198,13 @@ class HubClient {
     if (!_link.connected || address == null || info == null) {
       throw const OrderException('Caisse principale injoignable : la commande n’a pas été envoyée.');
     }
-    final body = jsonEncode({'requestId': newId(), 'staffId': staffId, 'action': action, ...params});
     final ts = DateTime.now().millisecondsSinceEpoch;
+    final cipher = LanCipher(info.lanKey);
+    // Encrypted (nobody else on the Wi-Fi reads it), then signed (nobody can forge it).
+    final body = await cipher.seal(
+      jsonEncode({'requestId': newId(), 'staffId': staffId, 'action': action, ...params}),
+      context: LanContext.request('/hub/command', _identity.deviceId, ts),
+    );
     final sig = await LanSigner(
       info.lanKey,
     ).sign(method: 'POST', path: '/hub/command', deviceId: _identity.deviceId, timestampMs: ts, body: body);
@@ -203,13 +213,21 @@ class HubClient {
     try {
       final req = await client.postUrl(Uri.parse('http://$address/hub/command'));
       req.headers
-        ..contentType = ContentType.json
+        ..contentType = ContentType.text
         ..set(HubProtocol.deviceHeader, _identity.deviceId)
         ..set(HubProtocol.timestampHeader, '$ts')
         ..set(HubProtocol.signatureHeader, sig);
       req.write(body);
       final res = await req.close().timeout(const Duration(seconds: 5));
-      final json = jsonDecode(await utf8.decoder.bind(res).join()) as Map<String, dynamic>;
+      final text = await utf8.decoder.bind(res).join();
+      // Answers are encrypted for this tablet; only refusals before it is recognised are plain.
+      final json =
+          jsonDecode(
+                LanCipher.isSealed(text)
+                    ? await cipher.open(text, context: LanContext.response('/hub/command', _identity.deviceId, ts))
+                    : text,
+              )
+              as Map<String, dynamic>;
       if (json['ok'] != true) throw OrderException((json['error'] as String?) ?? 'Refusé par la caisse principale.');
       return json;
     } on OrderException {

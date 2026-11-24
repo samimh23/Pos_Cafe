@@ -66,6 +66,9 @@ class HubServer {
   StreamSubscription<void>? _changes;
   Timer? _debounce;
   final _sockets = <WebSocket>{};
+
+  /// Which tablet each live connection belongs to (its messages are encrypted for it).
+  final _socketDevice = <WebSocket, String>{};
   final _tablets = StreamController<int>.broadcast();
 
   /// Answers already given, by request id: a request sent twice (bad Wi-Fi, retry) runs once.
@@ -123,14 +126,18 @@ class HubServer {
     final path = req.uri.path;
     if (path == '/hub/live' && WebSocketTransformer.isUpgradeRequest(req)) return _live(req);
     if (path == '/hub/ping' && req.method == 'GET') {
-      await _authenticate(req, body: '');
-      return _reply(req.response, 200, {'hubDeviceId': _identity.deviceId, 'code': _identity.deviceCode});
+      final device = await _authenticate(req, body: '');
+      return _replySealed(req, device, 200, {'hubDeviceId': _identity.deviceId, 'code': _identity.deviceCode});
     }
     if (path == '/hub/command' && req.method == 'POST') {
       final body = await utf8.decoder.bind(req).join();
+      // Signed AND encrypted: the signature covers the encrypted text exactly as sent.
       final device = await _authenticate(req, body: body);
-      final (status, json) = await _command(device, jsonDecode(body) as Map<String, dynamic>);
-      return _reply(req.response, status, json);
+      final (status, json) = await _command(
+        device,
+        jsonDecode(await _openRequest(req, device, body)) as Map<String, dynamic>,
+      );
+      return _replySealed(req, device, status, json);
     }
     return _reply(req.response, 404, {'error': 'Not found'});
   }
@@ -151,13 +158,16 @@ class HubServer {
     }
     final ws = await WebSocketTransformer.upgrade(req);
     ws.pingInterval = const Duration(seconds: 10); // notices a tablet that left the Wi-Fi
+    final deviceId = q['device']!;
     _sockets.add(ws);
+    _socketDevice[ws] = deviceId;
     _tablets.add(_sockets.length);
-    ws.add(jsonEncode(await snapshot()));
+    ws.add(await _sealLive(jsonEncode(await snapshot()), deviceId));
     ws.listen(
       (_) {},
       onDone: () {
         _sockets.remove(ws);
+        _socketDevice.remove(ws);
         if (!_tablets.isClosed) _tablets.add(_sockets.length);
       },
       cancelOnError: true,
@@ -397,12 +407,55 @@ class HubServer {
     _debounce = Timer(const Duration(milliseconds: 30), () async {
       if (_sockets.isEmpty) return;
       final msg = jsonEncode(await snapshot());
+      final info = await _lanInfo();
+      if (info == null) return;
+      // Encrypted separately for each tablet (bound to it).
       for (final s in [..._sockets]) {
-        s.add(msg);
+        final deviceId = _socketDevice[s];
+        if (deviceId != null) s.add(await LanCipher(info.lanKey).seal(msg, context: LanContext.live(deviceId)));
       }
     });
   }
 
+  // ── Encryption (see LanCipher) ──
+
+  int _ts(HttpRequest req) => int.parse(req.headers.value(HubProtocol.timestampHeader)!);
+
+  /// The command a tablet sent, decrypted. A tablet that sends plain text is too old.
+  Future<String> _openRequest(HttpRequest req, LanDevice device, String body) async {
+    final info = (await _lanInfo())!;
+    if (!LanCipher.isSealed(body)) {
+      throw const _HubError(
+        426,
+        'Mettez à jour cette tablette : la caisse principale n’accepte que les messages chiffrés.',
+      );
+    }
+    try {
+      return await LanCipher(info.lanKey).open(body, context: LanContext.request(req.uri.path, device.id, _ts(req)));
+    } on LanCipherException {
+      throw const _HubError(400, 'Message illisible.');
+    }
+  }
+
+  /// Answers to an authenticated tablet are encrypted for it.
+  Future<void> _replySealed(HttpRequest req, LanDevice device, int status, Map<String, Object?> json) async {
+    final info = (await _lanInfo())!;
+    final sealed = await LanCipher(
+      info.lanKey,
+    ).seal(jsonEncode(json), context: LanContext.response(req.uri.path, device.id, _ts(req)));
+    req.response
+      ..statusCode = status
+      ..headers.contentType = ContentType.text
+      ..write(sealed);
+    await req.response.close();
+  }
+
+  Future<String> _sealLive(String msg, String deviceId) async {
+    final info = (await _lanInfo())!;
+    return LanCipher(info.lanKey).seal(msg, context: LanContext.live(deviceId));
+  }
+
+  /// Plain answers: only for refusals before a tablet is recognised (nothing secret in them).
   void _reply(HttpResponse res, int status, Map<String, Object?> json) {
     res
       ..statusCode = status
