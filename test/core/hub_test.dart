@@ -419,6 +419,93 @@ void main() {
     );
   });
 
+  group('encryption on the Wi-Fi', () {
+    /// What someone listening on the café Wi-Fi would see.
+    Future<(int, String)> rawCommand(String body, {String device = 'tab-2', bool seal = true}) async {
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      final wire =
+          seal ? await LanCipher(lanKey).seal(body, context: LanContext.request('/hub/command', device, ts)) : body;
+      final sig = await LanSigner(
+        lanKey,
+      ).sign(method: 'POST', path: '/hub/command', deviceId: device, timestampMs: ts, body: wire);
+      final http = HttpClient();
+      final req = await http.postUrl(Uri.parse('http://127.0.0.1:${server.port}/hub/command'));
+      req.headers
+        ..set(HubProtocol.deviceHeader, device)
+        ..set(HubProtocol.timestampHeader, '$ts')
+        ..set(HubProtocol.signatureHeader, sig);
+      req.write(wire);
+      final res = await req.close();
+      final text = await utf8.decoder.bind(res).join();
+      http.close(force: true);
+      return (res.statusCode, text);
+    }
+
+    final order = jsonEncode({
+      'requestId': 'req-wire',
+      'staffId': 'staff-ahmed',
+      'action': 'add_product',
+      'productId': 'p1',
+      'tableId': 'table-4',
+      'modifiers': [],
+    });
+
+    test('a command and its answer travel encrypted; only this café’s key reads them', () async {
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      final wire = await LanCipher(lanKey).seal(order, context: LanContext.request('/hub/command', 'tab-2', ts));
+      for (final secret in ['add_product', 'table-4', 'staff-ahmed']) {
+        expect(wire.contains(secret), isFalse, reason: secret);
+      }
+
+      final (status, answer) = await rawCommand(order);
+      expect(status, 200);
+      expect(answer, startsWith('k1.')); // the answer is not readable on the Wi-Fi either
+      expect(answer.contains('"ok"'), isFalse);
+      expect((await hubOrderAt('table-4')), isNotNull); // and the order really went through
+    });
+
+    test('an old tablet sending plain text is refused and told to update', () async {
+      final (status, answer) = await rawCommand(order, seal: false);
+      expect(status, 426);
+      expect(jsonDecode(answer)['error'], contains('Mettez à jour cette tablette'));
+      expect(await hubOrderAt('table-4'), isNull);
+    });
+
+    test('live updates are encrypted for each tablet: readable by it, not by another one', () async {
+      final c = await connect(tablet, tabletDb);
+      await eventually(() async => c.link.connected);
+      await HubOrderActions(
+        c,
+        staffId: () => 'staff-ahmed',
+      ).addProduct(await express(tabletDb), table: await table(tabletDb, 'table-2'));
+
+      // Listen like tablet "tab-2" (signed), and look at the raw messages.
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      final sig = await LanSigner(lanKey).sign(method: 'GET', path: '/hub/live', deviceId: 'tab-2', timestampMs: ts);
+      final ws = await WebSocket.connect(
+        Uri.parse(
+          'ws://127.0.0.1:${server.port}/hub/live',
+        ).replace(queryParameters: {'device': 'tab-2', 'ts': '$ts', 'sig': sig}).toString(),
+      );
+      final first = await ws.first as String;
+      expect(first, startsWith('k1.'));
+      expect(first.contains('Express'), isFalse); // the ticket's content is not on the Wi-Fi
+
+      final snapshot = jsonDecode(await LanCipher(lanKey).open(first, context: LanContext.live('tab-2')));
+      expect(snapshot['type'], 'snapshot');
+      expect(jsonEncode(snapshot), contains('Express'));
+      // The same message can't be read as if it were for another tablet, nor with another café's key.
+      await expectLater(
+        LanCipher(lanKey).open(first, context: LanContext.live('tab-3')),
+        throwsA(isA<LanCipherException>()),
+      );
+      await expectLater(
+        LanCipher('another-cafe').open(first, context: LanContext.live('tab-2')),
+        throwsA(isA<LanCipherException>()),
+      );
+    });
+  });
+
   test('LAN signatures: right key and time pass; wrong key, changed body or old timestamp fail', () async {
     final now = DateTime.utc(2026, 11, 18, 10);
     final ts = now.millisecondsSinceEpoch;
