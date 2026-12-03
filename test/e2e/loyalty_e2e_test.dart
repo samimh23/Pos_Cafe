@@ -242,7 +242,7 @@ void main() {
       expect((await customer.post('/v1/customer/claims', data: {'code': code6})).data['bonuses'], isEmpty);
       final c7 = (await customer.post('/v1/customer/claims', data: {'code': code7})).data;
       expect(c7['bonuses'], ['+5 points']);
-      final (_, code8) = await sell(); // → 52 DT: 40 DT reached
+      final (t8, code8) = await sell(); // → 52 DT: 40 DT reached
       expect((await engine.pushPending()).rejected, 0);
       final c8 = (await customer.post('/v1/customer/claims', data: {'code': code8})).data;
       expect(c8['bonuses'], ['Un cappuccino offert']);
@@ -251,6 +251,31 @@ void main() {
       expect(((await customer.get('/v1/customer/gifts')).data as List).single['name'], 'Un cappuccino offert');
       // The milestone gift is not one of the owner's campaigns.
       expect(((await owner.get('/v1/owner/branches/$branch/gifts')).data as List).length, 1);
+
+      // ── Refunds undo loyalty, as if the visit never happened ──
+      Future<int> points() async => (await customer.get('/v1/customer/points/$branch')).data['balance'] as int;
+      Future<List<String>> giftNames() async => [
+        for (final g in (await customer.get('/v1/customer/gifts')).data as List) g['name'] as String,
+      ];
+      Future<void> refund(String orderId) async {
+        await orders.refund(
+          orderId,
+          approval: Approval(approvedBy: sonia['id'] as String, reason: 'quality'),
+          drawerId: identity.deviceId,
+        );
+        expect((await engine.pushPending()).rejected, 0);
+      }
+
+      expect(await points(), 47); // 3 + 13 + 13 + 5 (30 DT milestone) + 13
+      await refund(t4); // the ticket where the 10-point reward was used
+      expect(await points(), 57);
+      await refund(t5); // the ticket where the owner's gift was used
+      expect(await giftNames(), containsAll(['Un cappuccino offert', 'Un cappuccino offert'])); // usable again
+      expect((await giftNames()).length, 2); // + the milestone gift
+      await refund(t8); // the ticket that crossed 40 DT: back to 39 DT this month
+      expect(await points(), 44); // its 13 points go
+      expect((await giftNames()).length, 1); // the unused 40 DT milestone gift is taken back; the owner's gift stays
+      expect((await customer.get('/v1/customer/points/$branch')).data['monthSpent'], 39000);
 
       await db.close();
     },
