@@ -4,6 +4,7 @@ import 'package:cryptography/cryptography.dart';
 
 import '../api/pos_api.dart';
 import '../db/app_database.dart';
+import 'device_restore.dart';
 import 'secret_store.dart';
 
 /// Who this POS is, once paired. Not secret — stored in the local DB.
@@ -56,10 +57,17 @@ class DeviceRepository {
     return DeviceIdentity.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   }
 
+  /// What the last pairing brought back (replacement of a broken or lost POS), for the UI.
+  RestoreSummary? lastRestore;
+
   /// 1. create an Ed25519 key pair (private key never leaves the device)
   /// 2. send code + name + public key to the backend
   /// 3. keep the token and private key in secure storage, the identity in the DB
+  /// 4. replacement code: continue after the old POS (see [DeviceRestore])
   Future<DeviceIdentity> pair({required String code, required String name}) async {
+    // A restored backup brings the old POS's identity (without its token).
+    final previousRaw = await _db.getKv(_identityKey);
+    final previousDeviceId = previousRaw == null ? null : (jsonDecode(previousRaw) as Map<String, dynamic>)['deviceId'] as String?;
     final algo = Ed25519();
     final keyPair = await algo.newKeyPair();
     final publicKey = await keyPair.extractPublicKey();
@@ -78,6 +86,14 @@ class DeviceRepository {
       name: name,
     );
     await _db.setKv(_identityKey, jsonEncode(identity.toJson()));
+    lastRestore = res.restore == null
+        ? null
+        : await DeviceRestore(_db, _api).afterReplacement(
+            deviceId: res.deviceId,
+            isHub: identity.isHub,
+            info: res.restore!,
+            previousDeviceId: previousDeviceId,
+          );
     return identity;
   }
 

@@ -82,6 +82,18 @@ class FakePosApi implements PosApi {
   @override
   Future<PairResponse> pair({required String code, required String name, required String publicKey}) async {
     _maybeFail();
+    final replace = replaceCodes.remove(code);
+    if (replace != null) {
+      return PairResponse.fromJson({
+        'deviceId': replace.deviceId,
+        'deviceCode': replace.deviceCode,
+        'role': 'hub',
+        'tenantId': 'tenant-1',
+        'branchId': 'branch-1',
+        'token': 'secret-token-replaced',
+        'restore': {'lastSeq': replace.lastSeq, 'lastReceiptSeq': replace.lastReceiptSeq},
+      });
+    }
     if (!validCodes.remove(code)) {
       throw const ApiException('PAIRING_CODE_INVALID', 'invalid', 400);
     }
@@ -98,6 +110,18 @@ class FakePosApi implements PosApi {
 
   @override
   Future<void> me() async => _maybeFail();
+
+  /// What GET /v1/devices/restore returns (replacement of a main POS).
+  Map<String, dynamic> restoreData = {'openOrders': [], 'openCashSessions': []};
+
+  @override
+  Future<Map<String, dynamic>> restore() async {
+    _maybeFail();
+    return restoreData;
+  }
+
+  /// Replacement codes: code → (device id, code, restore info) of the device it replaces.
+  final replaceCodes = <String, ({String deviceId, String deviceCode, int lastSeq, int lastReceiptSeq})>{};
 
   @override
   Future<PushResponse> push(List<Map<String, Object?>> events) async {

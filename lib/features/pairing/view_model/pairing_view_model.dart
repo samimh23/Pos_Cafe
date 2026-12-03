@@ -1,12 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/pos_api.dart';
+import '../../../core/backup/backup_service.dart';
 import '../../../core/providers.dart';
 
 class PairingState {
   final bool submitting;
   final String? error;
-  const PairingState({this.submitting = false, this.error});
+
+  /// After « Restaurer une sauvegarde »: what came back (shown until the code is entered).
+  final String? restored;
+  const PairingState({this.submitting = false, this.error, this.restored});
 }
 
 /// ViewModel of the pairing screen. No widgets here.
@@ -26,6 +30,31 @@ class PairingViewModel extends Notifier<PairingState> {
       if (ref.mounted) state = const PairingState();
     } on ApiException catch (e) {
       if (ref.mounted) state = PairingState(error: messageFor(e));
+    }
+  }
+
+  /// Backups found on this computer, newest first.
+  Future<List<BackupInfo>> backups() => ref.read(backupServiceProvider).list();
+
+  Future<String> backupFolder() => ref.read(backupServiceProvider).folder();
+
+  /// A new POS replacing a broken one: first its data (tickets not sent yet), then the replacement code.
+  Future<void> restoreBackup(BackupInfo backup) async {
+    state = const PairingState(submitting: true);
+    try {
+      final info = await ref.read(backupServiceProvider).restore(backup.file);
+      final from = info.deviceCode == null ? 'la sauvegarde' : 'la sauvegarde de ${info.deviceCode} · ${info.deviceName}';
+      if (ref.mounted) {
+        state = PairingState(
+          restored:
+              'Données de $from restaurées (${info.orders} ticket(s), ${info.pendingEvents} opération(s) à envoyer). '
+              'Entrez maintenant le code « Remplacer » donné dans l’espace gestion → Caisses.',
+        );
+      }
+    } on BackupException catch (e) {
+      if (ref.mounted) state = PairingState(error: e.message);
+    } catch (e) {
+      if (ref.mounted) state = PairingState(error: 'Impossible de lire cette sauvegarde ($e).');
     }
   }
 

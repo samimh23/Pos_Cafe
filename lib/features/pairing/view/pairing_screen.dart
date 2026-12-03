@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backup/backup_service.dart';
 import '../../../core/config.dart';
 import '../view_model/pairing_view_model.dart';
 
@@ -24,6 +25,64 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
   }
 
   void _submit() => ref.read(pairingViewModelProvider.notifier).pair(code: _code.text, name: _name.text);
+
+  Future<void> _chooseBackup() async {
+    final vm = ref.read(pairingViewModelProvider.notifier);
+    final backups = await vm.backups();
+    final folder = await vm.backupFolder();
+    if (!mounted) return;
+    final chosen = await showDialog<BackupInfo>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Restaurer une sauvegarde'),
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Copiez les sauvegardes de l’ancienne caisse (clé USB…) dans ce dossier, puis choisissez la plus récente :\n$folder',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              if (backups.isEmpty)
+                const Text('Aucune sauvegarde trouvée dans ce dossier.')
+              else
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final b in backups)
+                        ListTile(
+                          key: Key('backup-${_two(b.createdAt.day)}${_two(b.createdAt.hour)}${_two(b.createdAt.minute)}'),
+                          leading: const Icon(Icons.save_alt),
+                          title: Text(
+                            '${_two(b.createdAt.day)}/${_two(b.createdAt.month)}/${b.createdAt.year} à '
+                            '${_two(b.createdAt.hour)}:${_two(b.createdAt.minute)}',
+                          ),
+                          subtitle: Text(
+                            [
+                              if (b.deviceCode != null) '${b.deviceCode} · ${b.deviceName}',
+                              '${b.orders} ticket(s)',
+                              '${b.pendingEvents} opération(s) non envoyée(s)',
+                            ].join(' — '),
+                          ),
+                          onTap: () => Navigator.pop(context, b),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler'))],
+      ),
+    );
+    if (chosen != null) await vm.restoreBackup(chosen);
+  }
+
+  static String _two(int n) => n.toString().padLeft(2, '0');
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +123,10 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
                   decoration: const InputDecoration(labelText: 'Nom de la caisse', border: OutlineInputBorder()),
                   onSubmitted: (_) => _submit(),
                 ),
+                if (state.restored != null) ...[
+                  const SizedBox(height: 12),
+                  Text(state.restored!, key: const Key('pairing-restored'), style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+                ],
                 if (state.error != null) ...[
                   const SizedBox(height: 12),
                   Text(state.error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -80,7 +143,14 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
                             : const Text('Associer'),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  key: const Key('pairing-restore'),
+                  onPressed: state.submitting ? null : _chooseBackup,
+                  icon: const Icon(Icons.restore),
+                  label: const Text('Remplacer une caisse cassée : restaurer une sauvegarde'),
+                ),
+                const SizedBox(height: 8),
                 Text('Serveur: ${AppConfig.apiUrl}', style: text.bodySmall, textAlign: TextAlign.center),
               ],
             ),

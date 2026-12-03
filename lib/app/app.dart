@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/backup/backup_service.dart';
 import '../core/device/device_repository.dart';
 import '../core/lan/lan_providers.dart';
 import '../core/providers.dart';
@@ -55,6 +56,8 @@ class _Paired extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Sync runs on the login screen too: that's how the staff list arrives.
     ref.watch(syncControllerProvider);
+    // A copy of the database every 30 minutes (Documents\Kahwti\sauvegardes).
+    ref.watch(backupSchedulerProvider);
     // Café network: the Hub serves the tablets; a tablet connects to the Hub.
     ref.watch(hubServerProvider);
     ref.watch(hubClientProvider);

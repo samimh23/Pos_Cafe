@@ -28,13 +28,24 @@ class ApiException implements Exception {
 
 class PairResponse {
   final String deviceId, deviceCode, role, tenantId, branchId, token;
+
+  /// Set when this POS replaces a broken or lost one (same identity): where the old one stopped.
+  final RestoreInfo? restore;
   PairResponse.fromJson(Map<String, dynamic> j)
     : deviceId = j['deviceId'],
       deviceCode = j['deviceCode'],
       role = j['role'],
       tenantId = j['tenantId'],
       branchId = j['branchId'],
-      token = j['token'];
+      token = j['token'],
+      restore = j['restore'] is Map ? RestoreInfo.fromJson((j['restore'] as Map).cast<String, dynamic>()) : null;
+}
+
+/// Replacement POS: the server already has events up to [lastSeq] and receipts up to [lastReceiptSeq].
+class RestoreInfo {
+  final int lastSeq, lastReceiptSeq;
+  const RestoreInfo({required this.lastSeq, required this.lastReceiptSeq});
+  RestoreInfo.fromJson(Map<String, dynamic> j) : lastSeq = j['lastSeq'] as int, lastReceiptSeq = j['lastReceiptSeq'] as int;
 }
 
 class PushResponse {
@@ -75,6 +86,10 @@ abstract class PosApi {
 
   /// Café details printed on receipts (name, matricule fiscal, address…).
   Future<Map<String, dynamic>> business();
+
+  /// Replacement main POS: the tickets and cash drawers still open on the server
+  /// ({ openOrders: [...], openCashSessions: [...] }).
+  Future<Map<String, dynamic>> restore();
 
   /// A loyalty reward code from the customer's app: what it is (nothing spent).
   Future<Map<String, dynamic>> checkReward(String code);
@@ -136,6 +151,9 @@ class DioPosApi implements PosApi {
 
   @override
   Future<Map<String, dynamic>> business() => _call(() => _dio.get('/v1/devices/business'));
+
+  @override
+  Future<Map<String, dynamic>> restore() => _call(() => _dio.get('/v1/devices/restore'));
 
   @override
   Future<Map<String, dynamic>> checkReward(String code) =>
