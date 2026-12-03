@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/pos_api.dart';
 import '../config.dart';
 import '../device/device_repository.dart';
+import '../menu/product_images.dart';
 import '../providers.dart';
 import 'sync_engine.dart';
 
@@ -57,6 +59,10 @@ class SyncController extends Notifier<SyncStatus> {
     try {
       await _engine.syncNow();
       if (!ref.mounted) return;
+      // New or changed product photos: downloaded in the background, the POS keeps working.
+      unawaited(
+        ref.read(productImagesControllerProvider.notifier).refresh().catchError((Object e) => debugPrint('Photos: $e')),
+      );
       state = state.copyWith(
         syncing: false,
         connection: Connection.online,

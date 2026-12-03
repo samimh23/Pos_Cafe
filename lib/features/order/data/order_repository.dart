@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/ids.dart';
+import '../../../core/menu/happy_hours.dart';
 import '../../../core/menu/modifiers.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/order_totals.dart';
@@ -146,13 +147,11 @@ class OrderRepository implements OrderActions {
   /// Already paid on this ticket (split payments).
   Stream<Money> watchPaid(String orderId) => _paidQuery(orderId).watchSingle().map((r) => Money(r.read<int>('paid')));
 
-  /// All open tickets with their totals — what the tables screen shows.
+  /// All open tickets with their totals (discounts and happy hours included) — what the tables screen shows.
   Stream<List<OpenTicket>> watchOpenTickets() => _db
       .customSelect(
         '''
         SELECT o.id, o.table_id, o.table_label, o.opened_at, o.bill_requested_at,
-          COALESCE((SELECT SUM((l.unit_price + l.modifiers_price) * l.qty) FROM order_lines l
-                    WHERE l.order_id = o.id AND l.voided = 0), 0) AS total,
           COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.order_id = o.id), 0) AS paid
         FROM orders o
         WHERE o.status = 'open'
@@ -161,20 +160,26 @@ class OrderRepository implements OrderActions {
         readsFrom: {_db.orders, _db.orderLines, _db.payments},
       )
       .watch()
-      .map(
-        (rows) => [
+      .asyncMap((rows) async {
+        final ids = [for (final r in rows) r.read<String>('id')];
+        final lines =
+            ids.isEmpty
+                ? const <OrderLineRow>[]
+                : await (_db.select(_db.orderLines)..where((l) => l.orderId.isIn(ids) & l.voided.equals(false))).get();
+        Money totalOf(String id) => OrderTotals.of(lines.where((l) => l.orderId == id).map(amountsOf)).total;
+        return [
           for (final r in rows)
             OpenTicket(
               orderId: r.read<String>('id'),
               tableId: r.readNullable<String>('table_id'),
               tableLabel: r.readNullable<String>('table_label'),
               openedAt: r.read<DateTime>('opened_at'),
-              total: Money(r.read<int>('total')),
+              total: totalOf(r.read<String>('id')),
               paid: Money(r.read<int>('paid')),
               billRequested: r.readNullable<DateTime>('bill_requested_at') != null,
             ),
-        ],
-      );
+        ];
+      });
 
   // ── Actions ──────────────────────────────────────────────
 
@@ -185,6 +190,7 @@ class OrderRepository implements OrderActions {
     return _db.transaction(() async {
       final orderId = await _openOrderId(table);
       final modifiersJson = jsonEncode([for (final m in modifiers) m.toJson()]);
+      final happyHour = await _happyHour(p.categoryId);
 
       final existing =
           await (_db.select(_db.orderLines)
@@ -197,8 +203,13 @@ class OrderRepository implements OrderActions {
                       l.paymentId.isNull() &
                       // Already sent to the bar/kitchen: a new round is a NEW line, so it gets sent too.
                       l.sentAt.isNull() &
-                      // An offered coffee must not make the next coffee free too.
-                      l.discountType.isNull(),
+                      // An offered coffee must not make the next coffee free too; during a
+                      // happy hour, the same happy-hour price only.
+                      (happyHour == null
+                          ? l.discountType.isNull()
+                          : l.discountReason.equals(happyHourReason) &
+                              l.discountType.equals(DiscountType.percent) &
+                              l.discountValue.equals(happyHour.discountBp)),
                 )
                 ..limit(1))
               .getSingleOrNull();
@@ -219,6 +230,9 @@ class OrderRepository implements OrderActions {
         vatRateBp: p.vatRateBp,
         station: Value(p.station),
         createdAt: _now(),
+        discountType: Value(happyHour == null ? null : DiscountType.percent),
+        discountValue: Value(happyHour?.discountBp ?? 0),
+        discountReason: Value(happyHour == null ? null : happyHourReason),
       );
       await _db.into(_db.orderLines).insert(line);
       await _outbox.record(
@@ -236,8 +250,32 @@ class OrderRepository implements OrderActions {
           'modifiers': [for (final m in modifiers) m.toJson()],
         },
       );
+      if (happyHour != null) await _recordHappyHour(orderId, line.id.value, happyHour);
     });
   }
+
+  /// The happy hour running now for a product of [categoryId] (null: full price).
+  Future<HappyHourRule?> _happyHour(String? categoryId) async {
+    if (categoryId == null) return null;
+    final rules = await _db.select(_db.happyHours).get();
+    return bestHappyHour(rules.map(HappyHourRule.fromRow), categoryId, _now());
+  }
+
+  /// Tells the cloud the line is at the happy-hour price (a discount the owner set: no manager).
+  Future<void> _recordHappyHour(String orderId, String lineId, HappyHourRule h) => _outbox.record(
+    staffId: _staffId(),
+    type: EventTypes.orderItemDiscounted,
+    entityId: orderId,
+    payload: {
+      'reason': happyHourReason,
+      'lines': [
+        {'lineId': lineId, 'type': DiscountType.percent, 'value': h.discountBp},
+      ],
+    },
+  );
+
+  Future<String?> _categoryOf(String productId) async =>
+      (await (_db.select(_db.products)..where((t) => t.id.equals(productId))).getSingleOrNull())?.categoryId;
 
   @override
   Future<void> setQty(String lineId, int qty, {Approval? approval}) => _db.transaction(() async {
@@ -253,6 +291,9 @@ class OrderRepository implements OrderActions {
       );
     } else if (approver != null) {
       await _setQty(line, qty, approvedBy: approver, why: approval!.reason);
+    } else if (qty > line.qty && line.sentAt == null && await _sameHappyHourNow(line)) {
+      // More of a happy-hour line while that happy hour still runs: same line, same price.
+      await _setQty(line, qty);
     } else if ((line.sentAt != null || line.discountType != null) && qty > line.qty) {
       // Already sent to the bar/kitchen, or discounted: the extra goes on a NEW line at full
       // price, so "Envoyer" sends it and the discount doesn't silently grow.
@@ -262,9 +303,17 @@ class OrderRepository implements OrderActions {
     }
   });
 
-  /// A new (not sent) line with the same product, options and prices as [like].
+  Future<bool> _sameHappyHourNow(OrderLineRow line) async {
+    if (line.discountReason != happyHourReason) return false;
+    final now = await _happyHour(await _categoryOf(line.productId));
+    return now != null && now.discountBp == line.discountValue;
+  }
+
+  /// A new (not sent) line with the same product, options and prices as [like]
+  /// (at the happy-hour price if one runs now).
   Future<void> _addLineLike(OrderLineRow like, int qty) async {
     final id = newId();
+    final happyHour = await _happyHour(await _categoryOf(like.productId));
     await _db
         .into(_db.orderLines)
         .insert(
@@ -280,6 +329,9 @@ class OrderRepository implements OrderActions {
             vatRateBp: like.vatRateBp,
             station: Value(like.station),
             createdAt: _now(),
+            discountType: Value(happyHour == null ? null : DiscountType.percent),
+            discountValue: Value(happyHour?.discountBp ?? 0),
+            discountReason: Value(happyHour == null ? null : happyHourReason),
           ),
         );
     await _outbox.record(
@@ -297,6 +349,7 @@ class OrderRepository implements OrderActions {
         'modifiers': jsonDecode(like.modifiersJson),
       },
     );
+    if (happyHour != null) await _recordHappyHour(like.orderId, id, happyHour);
   }
 
   @override

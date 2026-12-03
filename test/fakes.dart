@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:pos_cafe/core/api/pos_api.dart';
 
 /// In-memory backend for tests. Mirrors the real server rules (idempotent push).
@@ -151,7 +153,23 @@ class FakePosApi implements PosApi {
       'staff': cursor == null ? staff.where((s) => s['active'] == true).toList() : changedStaff,
       'areas': cursor == null ? areas : changedAreas,
       'tables': cursor == null ? tables : changedTables,
+      'happyHours': cursor == null ? happyHours : changedHappyHours,
     });
+  }
+
+  /// Happy hours sent by pull (first pull / next pulls).
+  List<Map<String, dynamic>> happyHours = [];
+  List<Map<String, dynamic>> changedHappyHours = [];
+
+  /// Product photos the server has, by id; [imageCalls] counts downloads.
+  Map<String, Uint8List> images = {};
+  int imageCalls = 0;
+
+  @override
+  Future<Uint8List> image(String id) async {
+    _maybeFail();
+    imageCalls++;
+    return images[id] ?? (throw const ApiException('IMAGE_NOT_FOUND', 'Image not found', 404));
   }
 
   /// Ahmed, PIN 1234 (shared test vector with the backend, 1000 iterations = fast tests).

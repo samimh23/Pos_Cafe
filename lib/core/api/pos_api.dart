@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 /// Error from the backend ({ error: { code, message } }) or from the network.
@@ -45,7 +47,9 @@ class PairResponse {
 class RestoreInfo {
   final int lastSeq, lastReceiptSeq;
   const RestoreInfo({required this.lastSeq, required this.lastReceiptSeq});
-  RestoreInfo.fromJson(Map<String, dynamic> j) : lastSeq = j['lastSeq'] as int, lastReceiptSeq = j['lastReceiptSeq'] as int;
+  RestoreInfo.fromJson(Map<String, dynamic> j)
+    : lastSeq = j['lastSeq'] as int,
+      lastReceiptSeq = j['lastReceiptSeq'] as int;
 }
 
 class PushResponse {
@@ -60,7 +64,7 @@ class PushResponse {
 
 class PullResponse {
   final String cursor;
-  final List<Map<String, dynamic>> categories, products, staff, areas, tables;
+  final List<Map<String, dynamic>> categories, products, staff, areas, tables, happyHours;
   PullResponse.fromJson(Map<String, dynamic> j)
     : cursor = j['cursor'],
       categories = (j['categories'] as List).cast<Map<String, dynamic>>(),
@@ -68,7 +72,8 @@ class PullResponse {
       // Older backends don't send staff yet.
       staff = ((j['staff'] as List?) ?? const []).cast<Map<String, dynamic>>(),
       areas = ((j['areas'] as List?) ?? const []).cast<Map<String, dynamic>>(),
-      tables = ((j['tables'] as List?) ?? const []).cast<Map<String, dynamic>>();
+      tables = ((j['tables'] as List?) ?? const []).cast<Map<String, dynamic>>(),
+      happyHours = ((j['happyHours'] as List?) ?? const []).cast<Map<String, dynamic>>();
 }
 
 /// Backend calls the POS needs. An interface so tests can use a fake.
@@ -77,6 +82,9 @@ abstract class PosApi {
   Future<void> me();
   Future<PushResponse> push(List<Map<String, Object?>> events);
   Future<PullResponse> pull(String? cursor);
+
+  /// A product photo (public, never changes for an id).
+  Future<Uint8List> image(String id);
 
   /// Hub address on the café network, LAN key, devices and their payment rights.
   Future<Map<String, dynamic>> lanInfo();
@@ -145,6 +153,16 @@ class DioPosApi implements PosApi {
   Future<PullResponse> pull(String? cursor) async => PullResponse.fromJson(
     await _call(() => _dio.get('/v1/sync/pull', queryParameters: {if (cursor != null) 'cursor': cursor})),
   );
+
+  @override
+  Future<Uint8List> image(String id) async {
+    try {
+      final res = await _dio.get<List<int>>('/v1/images/$id', options: Options(responseType: ResponseType.bytes));
+      return Uint8List.fromList(res.data ?? const []);
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
 
   @override
   Future<Map<String, dynamic>> lanInfo() => _call(() => _dio.get('/v1/devices/lan'));

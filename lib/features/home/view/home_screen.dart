@@ -1,10 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/device/device_repository.dart';
+import '../../../core/menu/happy_hours.dart';
 import '../../../core/menu/modifiers.dart';
+import '../../../core/menu/product_images.dart';
 import '../../../core/money/money.dart';
 import '../../../core/sync/sync_controller.dart';
 import '../../../core/lan/hub_widgets.dart';
@@ -217,7 +221,11 @@ class _ProductGrid extends ConsumerWidget {
     final categoryId = ref.watch(homeViewModelProvider);
     if (categoryId == null) return const SizedBox.shrink();
     final products = ref.watch(productsProvider(categoryId)).value ?? const [];
+    final images = ref.watch(productImagesControllerProvider);
+    final now = ref.watch(minuteTickProvider).value ?? DateTime.now();
+    final happyHour = bestHappyHour(ref.watch(happyHoursProvider).value ?? const [], categoryId, now);
     final text = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
 
     return GridView.builder(
       padding: const EdgeInsets.all(12),
@@ -230,21 +238,68 @@ class _ProductGrid extends ConsumerWidget {
       itemCount: products.length,
       itemBuilder: (context, i) {
         final p = products[i];
+        final photo = images.pathOf(p.imageId);
+        final price = Text(Money(p.price).toString(), style: photo == null ? text.bodyLarge : text.bodyMedium);
         return Card(
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: Key('product-${p.id}'),
             onTap: () => _addProduct(context, ref, p),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Flexible(child: Text(p.name, style: text.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis)),
-                  Text(Money(p.price).toString(), style: text.bodyLarge),
-                ],
-              ),
+            child: Stack(
+              children: [
+                if (photo == null)
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Flexible(
+                          child: Text(p.name, style: text.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        ),
+                        price,
+                      ],
+                    ),
+                  )
+                else
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: Image.file(
+                          File(photo),
+                          key: Key('product-photo-${p.id}'),
+                          fit: BoxFit.cover,
+                          cacheWidth: 360,
+                          errorBuilder: (_, _, _) => ColoredBox(color: colors.surfaceContainerHighest),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(p.name, style: text.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ),
+                            const SizedBox(width: 6),
+                            price,
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                if (happyHour != null)
+                  PositionedDirectional(
+                    top: 6,
+                    end: 6,
+                    child: Container(
+                      key: Key('happy-hour-${p.id}'),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(color: colors.tertiary, borderRadius: BorderRadius.circular(8)),
+                      child: Text(happyHour.label, style: text.labelMedium?.copyWith(color: colors.onTertiary)),
+                    ),
+                  ),
+              ],
             ),
           ),
         );

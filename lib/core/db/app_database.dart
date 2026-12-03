@@ -20,6 +20,7 @@ part 'app_database.g.dart';
     DiningTables,
     CashSessions,
     CashMovements,
+    HappyHours,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -28,7 +29,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// Bump when tables change, and add the upgrade step below.
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -82,6 +83,11 @@ class AppDatabase extends _$AppDatabase {
       if (from < 10 && from >= 2) {
         // v10: refunds of paid tickets
         await m.addColumn(orders, orders.refundedAt);
+      }
+      if (from < 11) {
+        // v11: product photos and happy hours
+        await m.addColumn(products, products.imageId);
+        await m.createTable(happyHours);
       }
     },
   );

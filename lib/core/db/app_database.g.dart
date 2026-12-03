@@ -624,6 +624,17 @@ class $ProductsTable extends Products
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _imageIdMeta = const VerificationMeta(
+    'imageId',
+  );
+  @override
+  late final GeneratedColumn<String> imageId = GeneratedColumn<String>(
+    'image_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -635,6 +646,7 @@ class $ProductsTable extends Products
     modifierGroupsJson,
     available,
     sortOrder,
+    imageId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -710,6 +722,12 @@ class $ProductsTable extends Products
         sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
       );
     }
+    if (data.containsKey('image_id')) {
+      context.handle(
+        _imageIdMeta,
+        imageId.isAcceptableOrUnknown(data['image_id']!, _imageIdMeta),
+      );
+    }
     return context;
   }
 
@@ -764,6 +782,10 @@ class $ProductsTable extends Products
             DriftSqlType.int,
             data['${effectivePrefix}sort_order'],
           )!,
+      imageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_id'],
+      ),
     );
   }
 
@@ -789,6 +811,9 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
 
   /// Order chosen by the owner (v3).
   final int sortOrder;
+
+  /// Photo id (v11): downloaded once into the images folder (ProductImages).
+  final String? imageId;
   const ProductRow({
     required this.id,
     required this.categoryId,
@@ -799,6 +824,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     required this.modifierGroupsJson,
     required this.available,
     required this.sortOrder,
+    this.imageId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -812,6 +838,9 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     map['modifier_groups_json'] = Variable<String>(modifierGroupsJson);
     map['available'] = Variable<bool>(available);
     map['sort_order'] = Variable<int>(sortOrder);
+    if (!nullToAbsent || imageId != null) {
+      map['image_id'] = Variable<String>(imageId);
+    }
     return map;
   }
 
@@ -826,6 +855,10 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
       modifierGroupsJson: Value(modifierGroupsJson),
       available: Value(available),
       sortOrder: Value(sortOrder),
+      imageId:
+          imageId == null && nullToAbsent
+              ? const Value.absent()
+              : Value(imageId),
     );
   }
 
@@ -846,6 +879,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
       ),
       available: serializer.fromJson<bool>(json['available']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      imageId: serializer.fromJson<String?>(json['imageId']),
     );
   }
   @override
@@ -861,6 +895,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
       'modifierGroupsJson': serializer.toJson<String>(modifierGroupsJson),
       'available': serializer.toJson<bool>(available),
       'sortOrder': serializer.toJson<int>(sortOrder),
+      'imageId': serializer.toJson<String?>(imageId),
     };
   }
 
@@ -874,6 +909,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     String? modifierGroupsJson,
     bool? available,
     int? sortOrder,
+    Value<String?> imageId = const Value.absent(),
   }) => ProductRow(
     id: id ?? this.id,
     categoryId: categoryId ?? this.categoryId,
@@ -884,6 +920,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     modifierGroupsJson: modifierGroupsJson ?? this.modifierGroupsJson,
     available: available ?? this.available,
     sortOrder: sortOrder ?? this.sortOrder,
+    imageId: imageId.present ? imageId.value : this.imageId,
   );
   ProductRow copyWithCompanion(ProductsCompanion data) {
     return ProductRow(
@@ -900,6 +937,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
               : this.modifierGroupsJson,
       available: data.available.present ? data.available.value : this.available,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      imageId: data.imageId.present ? data.imageId.value : this.imageId,
     );
   }
 
@@ -914,7 +952,8 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
           ..write('station: $station, ')
           ..write('modifierGroupsJson: $modifierGroupsJson, ')
           ..write('available: $available, ')
-          ..write('sortOrder: $sortOrder')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('imageId: $imageId')
           ..write(')'))
         .toString();
   }
@@ -930,6 +969,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     modifierGroupsJson,
     available,
     sortOrder,
+    imageId,
   );
   @override
   bool operator ==(Object other) =>
@@ -943,7 +983,8 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
           other.station == this.station &&
           other.modifierGroupsJson == this.modifierGroupsJson &&
           other.available == this.available &&
-          other.sortOrder == this.sortOrder);
+          other.sortOrder == this.sortOrder &&
+          other.imageId == this.imageId);
 }
 
 class ProductsCompanion extends UpdateCompanion<ProductRow> {
@@ -956,6 +997,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
   final Value<String> modifierGroupsJson;
   final Value<bool> available;
   final Value<int> sortOrder;
+  final Value<String?> imageId;
   final Value<int> rowid;
   const ProductsCompanion({
     this.id = const Value.absent(),
@@ -967,6 +1009,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     this.modifierGroupsJson = const Value.absent(),
     this.available = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.imageId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ProductsCompanion.insert({
@@ -979,6 +1022,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     this.modifierGroupsJson = const Value.absent(),
     this.available = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.imageId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        categoryId = Value(categoryId),
@@ -994,6 +1038,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     Expression<String>? modifierGroupsJson,
     Expression<bool>? available,
     Expression<int>? sortOrder,
+    Expression<String>? imageId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1007,6 +1052,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
         'modifier_groups_json': modifierGroupsJson,
       if (available != null) 'available': available,
       if (sortOrder != null) 'sort_order': sortOrder,
+      if (imageId != null) 'image_id': imageId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1021,6 +1067,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     Value<String>? modifierGroupsJson,
     Value<bool>? available,
     Value<int>? sortOrder,
+    Value<String?>? imageId,
     Value<int>? rowid,
   }) {
     return ProductsCompanion(
@@ -1033,6 +1080,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
       modifierGroupsJson: modifierGroupsJson ?? this.modifierGroupsJson,
       available: available ?? this.available,
       sortOrder: sortOrder ?? this.sortOrder,
+      imageId: imageId ?? this.imageId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1067,6 +1115,9 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
+    if (imageId.present) {
+      map['image_id'] = Variable<String>(imageId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1085,6 +1136,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
           ..write('modifierGroupsJson: $modifierGroupsJson, ')
           ..write('available: $available, ')
           ..write('sortOrder: $sortOrder, ')
+          ..write('imageId: $imageId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6117,6 +6169,538 @@ class CashMovementsCompanion extends UpdateCompanion<CashMovementRow> {
   }
 }
 
+class $HappyHoursTable extends HappyHours
+    with TableInfo<$HappyHoursTable, HappyHourRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HappyHoursTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _daysJsonMeta = const VerificationMeta(
+    'daysJson',
+  );
+  @override
+  late final GeneratedColumn<String> daysJson = GeneratedColumn<String>(
+    'days_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _startMinuteMeta = const VerificationMeta(
+    'startMinute',
+  );
+  @override
+  late final GeneratedColumn<int> startMinute = GeneratedColumn<int>(
+    'start_minute',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endMinuteMeta = const VerificationMeta(
+    'endMinute',
+  );
+  @override
+  late final GeneratedColumn<int> endMinute = GeneratedColumn<int>(
+    'end_minute',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _discountBpMeta = const VerificationMeta(
+    'discountBp',
+  );
+  @override
+  late final GeneratedColumn<int> discountBp = GeneratedColumn<int>(
+    'discount_bp',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryIdsJsonMeta = const VerificationMeta(
+    'categoryIdsJson',
+  );
+  @override
+  late final GeneratedColumn<String> categoryIdsJson = GeneratedColumn<String>(
+    'category_ids_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _activeMeta = const VerificationMeta('active');
+  @override
+  late final GeneratedColumn<bool> active = GeneratedColumn<bool>(
+    'active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    daysJson,
+    startMinute,
+    endMinute,
+    discountBp,
+    categoryIdsJson,
+    active,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'happy_hours';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HappyHourRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('days_json')) {
+      context.handle(
+        _daysJsonMeta,
+        daysJson.isAcceptableOrUnknown(data['days_json']!, _daysJsonMeta),
+      );
+    }
+    if (data.containsKey('start_minute')) {
+      context.handle(
+        _startMinuteMeta,
+        startMinute.isAcceptableOrUnknown(
+          data['start_minute']!,
+          _startMinuteMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_startMinuteMeta);
+    }
+    if (data.containsKey('end_minute')) {
+      context.handle(
+        _endMinuteMeta,
+        endMinute.isAcceptableOrUnknown(data['end_minute']!, _endMinuteMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_endMinuteMeta);
+    }
+    if (data.containsKey('discount_bp')) {
+      context.handle(
+        _discountBpMeta,
+        discountBp.isAcceptableOrUnknown(data['discount_bp']!, _discountBpMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_discountBpMeta);
+    }
+    if (data.containsKey('category_ids_json')) {
+      context.handle(
+        _categoryIdsJsonMeta,
+        categoryIdsJson.isAcceptableOrUnknown(
+          data['category_ids_json']!,
+          _categoryIdsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('active')) {
+      context.handle(
+        _activeMeta,
+        active.isAcceptableOrUnknown(data['active']!, _activeMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HappyHourRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HappyHourRow(
+      id:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}id'],
+          )!,
+      name:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}name'],
+          )!,
+      daysJson:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}days_json'],
+          )!,
+      startMinute:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.int,
+            data['${effectivePrefix}start_minute'],
+          )!,
+      endMinute:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.int,
+            data['${effectivePrefix}end_minute'],
+          )!,
+      discountBp:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.int,
+            data['${effectivePrefix}discount_bp'],
+          )!,
+      categoryIdsJson:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.string,
+            data['${effectivePrefix}category_ids_json'],
+          )!,
+      active:
+          attachedDatabase.typeMapping.read(
+            DriftSqlType.bool,
+            data['${effectivePrefix}active'],
+          )!,
+    );
+  }
+
+  @override
+  $HappyHoursTable createAlias(String alias) {
+    return $HappyHoursTable(attachedDatabase, alias);
+  }
+}
+
+class HappyHourRow extends DataClass implements Insertable<HappyHourRow> {
+  final String id;
+  final String name;
+
+  /// ISO weekdays as JSON, 1 = Monday … 7 = Sunday.
+  final String daysJson;
+
+  /// Minutes after midnight (café time); start included, end excluded.
+  final int startMinute;
+  final int endMinute;
+
+  /// Basis points: 2000 = -20 %.
+  final int discountBp;
+
+  /// JSON list of category ids; empty = the whole menu.
+  final String categoryIdsJson;
+  final bool active;
+  const HappyHourRow({
+    required this.id,
+    required this.name,
+    required this.daysJson,
+    required this.startMinute,
+    required this.endMinute,
+    required this.discountBp,
+    required this.categoryIdsJson,
+    required this.active,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['days_json'] = Variable<String>(daysJson);
+    map['start_minute'] = Variable<int>(startMinute);
+    map['end_minute'] = Variable<int>(endMinute);
+    map['discount_bp'] = Variable<int>(discountBp);
+    map['category_ids_json'] = Variable<String>(categoryIdsJson);
+    map['active'] = Variable<bool>(active);
+    return map;
+  }
+
+  HappyHoursCompanion toCompanion(bool nullToAbsent) {
+    return HappyHoursCompanion(
+      id: Value(id),
+      name: Value(name),
+      daysJson: Value(daysJson),
+      startMinute: Value(startMinute),
+      endMinute: Value(endMinute),
+      discountBp: Value(discountBp),
+      categoryIdsJson: Value(categoryIdsJson),
+      active: Value(active),
+    );
+  }
+
+  factory HappyHourRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HappyHourRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      daysJson: serializer.fromJson<String>(json['daysJson']),
+      startMinute: serializer.fromJson<int>(json['startMinute']),
+      endMinute: serializer.fromJson<int>(json['endMinute']),
+      discountBp: serializer.fromJson<int>(json['discountBp']),
+      categoryIdsJson: serializer.fromJson<String>(json['categoryIdsJson']),
+      active: serializer.fromJson<bool>(json['active']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'daysJson': serializer.toJson<String>(daysJson),
+      'startMinute': serializer.toJson<int>(startMinute),
+      'endMinute': serializer.toJson<int>(endMinute),
+      'discountBp': serializer.toJson<int>(discountBp),
+      'categoryIdsJson': serializer.toJson<String>(categoryIdsJson),
+      'active': serializer.toJson<bool>(active),
+    };
+  }
+
+  HappyHourRow copyWith({
+    String? id,
+    String? name,
+    String? daysJson,
+    int? startMinute,
+    int? endMinute,
+    int? discountBp,
+    String? categoryIdsJson,
+    bool? active,
+  }) => HappyHourRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    daysJson: daysJson ?? this.daysJson,
+    startMinute: startMinute ?? this.startMinute,
+    endMinute: endMinute ?? this.endMinute,
+    discountBp: discountBp ?? this.discountBp,
+    categoryIdsJson: categoryIdsJson ?? this.categoryIdsJson,
+    active: active ?? this.active,
+  );
+  HappyHourRow copyWithCompanion(HappyHoursCompanion data) {
+    return HappyHourRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      daysJson: data.daysJson.present ? data.daysJson.value : this.daysJson,
+      startMinute:
+          data.startMinute.present ? data.startMinute.value : this.startMinute,
+      endMinute: data.endMinute.present ? data.endMinute.value : this.endMinute,
+      discountBp:
+          data.discountBp.present ? data.discountBp.value : this.discountBp,
+      categoryIdsJson:
+          data.categoryIdsJson.present
+              ? data.categoryIdsJson.value
+              : this.categoryIdsJson,
+      active: data.active.present ? data.active.value : this.active,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HappyHourRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('daysJson: $daysJson, ')
+          ..write('startMinute: $startMinute, ')
+          ..write('endMinute: $endMinute, ')
+          ..write('discountBp: $discountBp, ')
+          ..write('categoryIdsJson: $categoryIdsJson, ')
+          ..write('active: $active')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    daysJson,
+    startMinute,
+    endMinute,
+    discountBp,
+    categoryIdsJson,
+    active,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HappyHourRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.daysJson == this.daysJson &&
+          other.startMinute == this.startMinute &&
+          other.endMinute == this.endMinute &&
+          other.discountBp == this.discountBp &&
+          other.categoryIdsJson == this.categoryIdsJson &&
+          other.active == this.active);
+}
+
+class HappyHoursCompanion extends UpdateCompanion<HappyHourRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> daysJson;
+  final Value<int> startMinute;
+  final Value<int> endMinute;
+  final Value<int> discountBp;
+  final Value<String> categoryIdsJson;
+  final Value<bool> active;
+  final Value<int> rowid;
+  const HappyHoursCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.daysJson = const Value.absent(),
+    this.startMinute = const Value.absent(),
+    this.endMinute = const Value.absent(),
+    this.discountBp = const Value.absent(),
+    this.categoryIdsJson = const Value.absent(),
+    this.active = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HappyHoursCompanion.insert({
+    required String id,
+    required String name,
+    this.daysJson = const Value.absent(),
+    required int startMinute,
+    required int endMinute,
+    required int discountBp,
+    this.categoryIdsJson = const Value.absent(),
+    this.active = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       startMinute = Value(startMinute),
+       endMinute = Value(endMinute),
+       discountBp = Value(discountBp);
+  static Insertable<HappyHourRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? daysJson,
+    Expression<int>? startMinute,
+    Expression<int>? endMinute,
+    Expression<int>? discountBp,
+    Expression<String>? categoryIdsJson,
+    Expression<bool>? active,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (daysJson != null) 'days_json': daysJson,
+      if (startMinute != null) 'start_minute': startMinute,
+      if (endMinute != null) 'end_minute': endMinute,
+      if (discountBp != null) 'discount_bp': discountBp,
+      if (categoryIdsJson != null) 'category_ids_json': categoryIdsJson,
+      if (active != null) 'active': active,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HappyHoursCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? daysJson,
+    Value<int>? startMinute,
+    Value<int>? endMinute,
+    Value<int>? discountBp,
+    Value<String>? categoryIdsJson,
+    Value<bool>? active,
+    Value<int>? rowid,
+  }) {
+    return HappyHoursCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      daysJson: daysJson ?? this.daysJson,
+      startMinute: startMinute ?? this.startMinute,
+      endMinute: endMinute ?? this.endMinute,
+      discountBp: discountBp ?? this.discountBp,
+      categoryIdsJson: categoryIdsJson ?? this.categoryIdsJson,
+      active: active ?? this.active,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (daysJson.present) {
+      map['days_json'] = Variable<String>(daysJson.value);
+    }
+    if (startMinute.present) {
+      map['start_minute'] = Variable<int>(startMinute.value);
+    }
+    if (endMinute.present) {
+      map['end_minute'] = Variable<int>(endMinute.value);
+    }
+    if (discountBp.present) {
+      map['discount_bp'] = Variable<int>(discountBp.value);
+    }
+    if (categoryIdsJson.present) {
+      map['category_ids_json'] = Variable<String>(categoryIdsJson.value);
+    }
+    if (active.present) {
+      map['active'] = Variable<bool>(active.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HappyHoursCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('daysJson: $daysJson, ')
+          ..write('startMinute: $startMinute, ')
+          ..write('endMinute: $endMinute, ')
+          ..write('discountBp: $discountBp, ')
+          ..write('categoryIdsJson: $categoryIdsJson, ')
+          ..write('active: $active, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6132,6 +6716,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DiningTablesTable diningTables = $DiningTablesTable(this);
   late final $CashSessionsTable cashSessions = $CashSessionsTable(this);
   late final $CashMovementsTable cashMovements = $CashMovementsTable(this);
+  late final $HappyHoursTable happyHours = $HappyHoursTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6149,6 +6734,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     diningTables,
     cashSessions,
     cashMovements,
+    happyHours,
   ];
 }
 
@@ -6491,6 +7077,7 @@ typedef $$ProductsTableCreateCompanionBuilder =
       Value<String> modifierGroupsJson,
       Value<bool> available,
       Value<int> sortOrder,
+      Value<String?> imageId,
       Value<int> rowid,
     });
 typedef $$ProductsTableUpdateCompanionBuilder =
@@ -6504,6 +7091,7 @@ typedef $$ProductsTableUpdateCompanionBuilder =
       Value<String> modifierGroupsJson,
       Value<bool> available,
       Value<int> sortOrder,
+      Value<String?> imageId,
       Value<int> rowid,
     });
 
@@ -6558,6 +7146,11 @@ class $$ProductsTableFilterComposer
 
   ColumnFilters<int> get sortOrder => $composableBuilder(
     column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imageId => $composableBuilder(
+    column: $table.imageId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6615,6 +7208,11 @@ class $$ProductsTableOrderingComposer
     column: $table.sortOrder,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get imageId => $composableBuilder(
+    column: $table.imageId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ProductsTableAnnotationComposer
@@ -6656,6 +7254,9 @@ class $$ProductsTableAnnotationComposer
 
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<String> get imageId =>
+      $composableBuilder(column: $table.imageId, builder: (column) => column);
 }
 
 class $$ProductsTableTableManager
@@ -6698,6 +7299,7 @@ class $$ProductsTableTableManager
                 Value<String> modifierGroupsJson = const Value.absent(),
                 Value<bool> available = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<String?> imageId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProductsCompanion(
                 id: id,
@@ -6709,6 +7311,7 @@ class $$ProductsTableTableManager
                 modifierGroupsJson: modifierGroupsJson,
                 available: available,
                 sortOrder: sortOrder,
+                imageId: imageId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6722,6 +7325,7 @@ class $$ProductsTableTableManager
                 Value<String> modifierGroupsJson = const Value.absent(),
                 Value<bool> available = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<String?> imageId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProductsCompanion.insert(
                 id: id,
@@ -6733,6 +7337,7 @@ class $$ProductsTableTableManager
                 modifierGroupsJson: modifierGroupsJson,
                 available: available,
                 sortOrder: sortOrder,
+                imageId: imageId,
                 rowid: rowid,
               ),
           withReferenceMapper:
@@ -9277,6 +9882,276 @@ typedef $$CashMovementsTableProcessedTableManager =
       CashMovementRow,
       PrefetchHooks Function()
     >;
+typedef $$HappyHoursTableCreateCompanionBuilder =
+    HappyHoursCompanion Function({
+      required String id,
+      required String name,
+      Value<String> daysJson,
+      required int startMinute,
+      required int endMinute,
+      required int discountBp,
+      Value<String> categoryIdsJson,
+      Value<bool> active,
+      Value<int> rowid,
+    });
+typedef $$HappyHoursTableUpdateCompanionBuilder =
+    HappyHoursCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> daysJson,
+      Value<int> startMinute,
+      Value<int> endMinute,
+      Value<int> discountBp,
+      Value<String> categoryIdsJson,
+      Value<bool> active,
+      Value<int> rowid,
+    });
+
+class $$HappyHoursTableFilterComposer
+    extends Composer<_$AppDatabase, $HappyHoursTable> {
+  $$HappyHoursTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get daysJson => $composableBuilder(
+    column: $table.daysJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startMinute => $composableBuilder(
+    column: $table.startMinute,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get endMinute => $composableBuilder(
+    column: $table.endMinute,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get discountBp => $composableBuilder(
+    column: $table.discountBp,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryIdsJson => $composableBuilder(
+    column: $table.categoryIdsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HappyHoursTableOrderingComposer
+    extends Composer<_$AppDatabase, $HappyHoursTable> {
+  $$HappyHoursTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get daysJson => $composableBuilder(
+    column: $table.daysJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get startMinute => $composableBuilder(
+    column: $table.startMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get endMinute => $composableBuilder(
+    column: $table.endMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get discountBp => $composableBuilder(
+    column: $table.discountBp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get categoryIdsJson => $composableBuilder(
+    column: $table.categoryIdsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HappyHoursTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HappyHoursTable> {
+  $$HappyHoursTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get daysJson =>
+      $composableBuilder(column: $table.daysJson, builder: (column) => column);
+
+  GeneratedColumn<int> get startMinute => $composableBuilder(
+    column: $table.startMinute,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get endMinute =>
+      $composableBuilder(column: $table.endMinute, builder: (column) => column);
+
+  GeneratedColumn<int> get discountBp => $composableBuilder(
+    column: $table.discountBp,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get categoryIdsJson => $composableBuilder(
+    column: $table.categoryIdsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get active =>
+      $composableBuilder(column: $table.active, builder: (column) => column);
+}
+
+class $$HappyHoursTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HappyHoursTable,
+          HappyHourRow,
+          $$HappyHoursTableFilterComposer,
+          $$HappyHoursTableOrderingComposer,
+          $$HappyHoursTableAnnotationComposer,
+          $$HappyHoursTableCreateCompanionBuilder,
+          $$HappyHoursTableUpdateCompanionBuilder,
+          (
+            HappyHourRow,
+            BaseReferences<_$AppDatabase, $HappyHoursTable, HappyHourRow>,
+          ),
+          HappyHourRow,
+          PrefetchHooks Function()
+        > {
+  $$HappyHoursTableTableManager(_$AppDatabase db, $HappyHoursTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer:
+              () => $$HappyHoursTableFilterComposer($db: db, $table: table),
+          createOrderingComposer:
+              () => $$HappyHoursTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer:
+              () => $$HappyHoursTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> daysJson = const Value.absent(),
+                Value<int> startMinute = const Value.absent(),
+                Value<int> endMinute = const Value.absent(),
+                Value<int> discountBp = const Value.absent(),
+                Value<String> categoryIdsJson = const Value.absent(),
+                Value<bool> active = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HappyHoursCompanion(
+                id: id,
+                name: name,
+                daysJson: daysJson,
+                startMinute: startMinute,
+                endMinute: endMinute,
+                discountBp: discountBp,
+                categoryIdsJson: categoryIdsJson,
+                active: active,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<String> daysJson = const Value.absent(),
+                required int startMinute,
+                required int endMinute,
+                required int discountBp,
+                Value<String> categoryIdsJson = const Value.absent(),
+                Value<bool> active = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HappyHoursCompanion.insert(
+                id: id,
+                name: name,
+                daysJson: daysJson,
+                startMinute: startMinute,
+                endMinute: endMinute,
+                discountBp: discountBp,
+                categoryIdsJson: categoryIdsJson,
+                active: active,
+                rowid: rowid,
+              ),
+          withReferenceMapper:
+              (p0) =>
+                  p0
+                      .map(
+                        (e) => (
+                          e.readTable(table),
+                          BaseReferences(db, table, e),
+                        ),
+                      )
+                      .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HappyHoursTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HappyHoursTable,
+      HappyHourRow,
+      $$HappyHoursTableFilterComposer,
+      $$HappyHoursTableOrderingComposer,
+      $$HappyHoursTableAnnotationComposer,
+      $$HappyHoursTableCreateCompanionBuilder,
+      $$HappyHoursTableUpdateCompanionBuilder,
+      (
+        HappyHourRow,
+        BaseReferences<_$AppDatabase, $HappyHoursTable, HappyHourRow>,
+      ),
+      HappyHourRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -9305,4 +10180,6 @@ class $AppDatabaseManager {
       $$CashSessionsTableTableManager(_db, _db.cashSessions);
   $$CashMovementsTableTableManager get cashMovements =>
       $$CashMovementsTableTableManager(_db, _db.cashMovements);
+  $$HappyHoursTableTableManager get happyHours =>
+      $$HappyHoursTableTableManager(_db, _db.happyHours);
 }

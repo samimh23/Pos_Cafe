@@ -42,6 +42,33 @@ class Products extends Table {
   /// Order chosen by the owner (v3).
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
 
+  /// Photo id (v11): downloaded once into the images folder (ProductImages).
+  TextColumn get imageId => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Happy hours (v11): a lower price at set times, applied when an item is added. From the cloud.
+@DataClassName('HappyHourRow')
+class HappyHours extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+
+  /// ISO weekdays as JSON, 1 = Monday … 7 = Sunday.
+  TextColumn get daysJson => text().withDefault(const Constant('[]'))();
+
+  /// Minutes after midnight (café time); start included, end excluded.
+  IntColumn get startMinute => integer()();
+  IntColumn get endMinute => integer()();
+
+  /// Basis points: 2000 = -20 %.
+  IntColumn get discountBp => integer()();
+
+  /// JSON list of category ids; empty = the whole menu.
+  TextColumn get categoryIdsJson => text().withDefault(const Constant('[]'))();
+  BoolColumn get active => boolean().withDefault(const Constant(true))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

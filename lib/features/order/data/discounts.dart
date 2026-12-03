@@ -13,7 +13,11 @@ abstract final class DiscountReasons {
 
   /// A reward paid with loyalty points: no manager needed (the backend checked the code).
   static const loyalty = 'loyalty';
-  static String label(String? code) => code == loyalty ? 'Fidélité' : labels[code] ?? (code ?? '');
+  static String label(String? code) => switch (code) {
+    loyalty => 'Fidélité',
+    'happy_hour' => 'Happy hour',
+    _ => labels[code] ?? (code ?? ''),
+  };
 }
 
 /// What the cashier asks for: free / % / amount, on some lines or the whole ticket.

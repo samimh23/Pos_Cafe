@@ -40,6 +40,9 @@ void main() {
     }
     // v10 addition
     await db.customStatement('ALTER TABLE orders DROP COLUMN refunded_at');
+    // v11 additions
+    await db.customStatement('ALTER TABLE products DROP COLUMN image_id');
+    await db.customStatement('DROP TABLE happy_hours');
     await db.customStatement('PRAGMA user_version = 2');
     await db.close();
 
@@ -52,6 +55,8 @@ void main() {
     expect(await db.select(db.staffMembers).get(), isEmpty); // v4 table created
     expect(await db.select(db.diningTables).get(), isEmpty); // v5 tables created
     expect(await db.select(db.cashSessions).get(), isEmpty); // v7 tables created
+    expect(await db.select(db.happyHours).get(), isEmpty); // v11 table created
+    expect(p.imageId, isNull); // v11 column added
     final old = await db.select(db.orders).getSingle(); // old ticket kept: counter, no bill request
     expect((old.tableId, old.billRequestedAt), (null, null));
     await db.close();

@@ -86,6 +86,26 @@ class SyncEngine {
             if (isDeleted(c)) c['id'] as String,
         ];
         if (goneProducts.isNotEmpty) b.deleteWhere(_db.products, (t) => t.id.isIn(goneProducts));
+
+        // Happy hours: deleted or turned off → removed here (the POS only needs the live ones).
+        final goneHours = [
+          for (final h in res.happyHours)
+            if (isDeleted(h) || h['active'] != true) h['id'] as String,
+        ];
+        if (goneHours.isNotEmpty) b.deleteWhere(_db.happyHours, (t) => t.id.isIn(goneHours));
+        b.insertAllOnConflictUpdate(_db.happyHours, [
+          for (final h in res.happyHours)
+            if (!isDeleted(h) && h['active'] == true)
+              HappyHoursCompanion.insert(
+                id: h['id'],
+                name: h['name'],
+                daysJson: Value(jsonEncode(h['days'] ?? const [])),
+                startMinute: h['startMinute'] as int,
+                endMinute: h['endMinute'] as int,
+                discountBp: h['discountBp'] as int,
+                categoryIdsJson: Value(jsonEncode(h['categoryIds'] ?? const [])),
+              ),
+        ]);
         if (goneCategories.isNotEmpty) b.deleteWhere(_db.categories, (t) => t.id.isIn(goneCategories));
 
         // Staff: active → upsert, deactivated → remove (can no longer log in here).
@@ -151,12 +171,18 @@ class SyncEngine {
                 modifierGroupsJson: Value(jsonEncode(p['modifierGroups'] ?? const [])),
                 available: Value(p['available'] as bool),
                 sortOrder: Value((p['sortOrder'] as int?) ?? 0),
+                imageId: Value(p['imageId'] as String?),
               ),
         ]);
       });
       await _db.setKv(_cursorKey, res.cursor);
     });
-    return res.categories.length + res.products.length + res.staff.length + res.areas.length + res.tables.length;
+    return res.categories.length +
+        res.products.length +
+        res.staff.length +
+        res.areas.length +
+        res.tables.length +
+        res.happyHours.length;
   }
 
   Map<String, Object?> _toJson(OutboxRow e) => {
