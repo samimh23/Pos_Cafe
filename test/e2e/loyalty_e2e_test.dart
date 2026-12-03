@@ -253,7 +253,7 @@ void main() {
       expect(((await owner.get('/v1/owner/branches/$branch/gifts')).data as List).length, 1);
 
       // ── Refunds undo loyalty, as if the visit never happened ──
-      Future<int> points() async => (await customer.get('/v1/customer/points/$branch')).data['balance'] as int;
+      Future<int> balanceNow() async => (await customer.get('/v1/customer/points/$branch')).data['balance'] as int;
       Future<List<String>> giftNames() async => [
         for (final g in (await customer.get('/v1/customer/gifts')).data as List) g['name'] as String,
       ];
@@ -266,14 +266,14 @@ void main() {
         expect((await engine.pushPending()).rejected, 0);
       }
 
-      expect(await points(), 47); // 3 + 13 + 13 + 5 (30 DT milestone) + 13
+      expect(await balanceNow(), 47); // 3 + 13 + 13 + 5 (30 DT milestone) + 13
       await refund(t4); // the ticket where the 10-point reward was used
-      expect(await points(), 57);
+      expect(await balanceNow(), 57);
       await refund(t5); // the ticket where the owner's gift was used
       expect(await giftNames(), containsAll(['Un cappuccino offert', 'Un cappuccino offert'])); // usable again
       expect((await giftNames()).length, 2); // + the milestone gift
       await refund(t8); // the ticket that crossed 40 DT: back to 39 DT this month
-      expect(await points(), 44); // its 13 points go
+      expect(await balanceNow(), 44); // its 13 points go
       expect((await giftNames()).length, 1); // the unused 40 DT milestone gift is taken back; the owner's gift stays
       expect((await customer.get('/v1/customer/points/$branch')).data['monthSpent'], 39000);
 
