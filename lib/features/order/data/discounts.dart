@@ -1,21 +1,22 @@
 import '../../../core/money/money.dart';
 import '../../../core/money/order_totals.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// Why a discount was given — always required, shown to the owner.
 abstract final class DiscountReasons {
-  static const labels = {
-    'geste': 'Geste commercial',
-    'staff': 'Personnel',
-    'error': 'Erreur',
-    'complaint': 'Réclamation client',
-    'other': 'Autre',
+  static Map<String, String> get labels => {
+    'geste': tr('Geste commercial'),
+    'staff': tr('Personnel'),
+    'error': tr('Erreur'),
+    'complaint': tr('Réclamation client'),
+    'other': tr('Autre'),
   };
 
   /// A reward paid with loyalty points: no manager needed (the backend checked the code).
   static const loyalty = 'loyalty';
   static String label(String? code) => switch (code) {
-    loyalty => 'Fidélité',
-    'happy_hour' => 'Happy hour',
+    loyalty => tr('Fidélité'),
+    'happy_hour' => tr('Happy hour'),
     _ => labels[code] ?? (code ?? ''),
   };
 }
@@ -67,7 +68,7 @@ class DiscountRequest {
 
 /// "Offert", "−10 %", "−1.000 DT" — how a discount is shown and printed.
 String discountLabel(String? type, int value) => switch (type) {
-  DiscountType.free => 'Offert',
+  DiscountType.free => tr('Offert'),
   DiscountType.percent => '−${value % 100 == 0 ? value ~/ 100 : (value / 100).toStringAsFixed(1)} %',
   DiscountType.amount => '−${Money(value)}',
   _ => '',
@@ -94,11 +95,11 @@ Map<String, int> splitAmount(int amount, Map<String, int> grossById) {
 
 /// Why something already sent to the bar/kitchen is cancelled (or a paid ticket refunded).
 abstract final class CancelReasons {
-  static const labels = {
-    'changed_mind': 'Le client a changé d’avis',
-    'error': 'Erreur de saisie',
-    'quality': 'Problème de qualité',
-    'other': 'Autre',
+  static Map<String, String> get labels => {
+    'changed_mind': tr('Le client a changé d’avis'),
+    'error': tr('Erreur de saisie'),
+    'quality': tr('Problème de qualité'),
+    'other': tr('Autre'),
   };
   static String label(String? code) => labels[code] ?? (code ?? '');
 }

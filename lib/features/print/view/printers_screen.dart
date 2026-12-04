@@ -6,6 +6,7 @@ import 'dart:io' show Platform;
 import '../../../core/print/printers.dart';
 import '../../../core/print/windows_printer.dart';
 import '../print_providers.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// ⋮ → Imprimantes: the printers of this POS (the main POS in a café with tablets):
 /// network (Wi-Fi / Ethernet) or, on Windows, USB.
@@ -69,7 +70,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
     );
     await ref.read(printServiceProvider).saveSettings(s);
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Imprimantes enregistrées ✓')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Imprimantes enregistrées ✓'))));
     }
   }
 
@@ -80,7 +81,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            f.usb ? 'Choisissez d’abord l’imprimante USB.' : 'Saisissez d’abord l’adresse de l’imprimante.',
+            f.usb ? tr('Choisissez d’abord l’imprimante USB.') : tr('Saisissez d’abord l’adresse de l’imprimante.'),
           ),
         ),
       );
@@ -88,7 +89,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
     }
     try {
       await ref.read(printServiceProvider).printTest(p);
-      messenger.showSnackBar(SnackBar(content: Text('Page de test envoyée à ${p.label} ✓')));
+      messenger.showSnackBar(SnackBar(content: Text(tr('Page de test envoyée à {printer} ✓', {'printer': p.label}))));
     } on PrintException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
@@ -120,8 +121,8 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
             if (Platform.isWindows) ...[
               SegmentedButton<bool>(
                 key: Key('printer-$key-mode'),
-                segments: const [
-                  ButtonSegment(value: false, icon: Icon(Icons.wifi), label: Text('Réseau')),
+                segments: [
+                  ButtonSegment(value: false, icon: Icon(Icons.wifi), label: Text(tr('Réseau'))),
                   ButtonSegment(value: true, icon: Icon(Icons.usb), label: Text('USB')),
                 ],
                 selected: {f.usb},
@@ -138,17 +139,17 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
                       key: Key('printer-$key-usb'),
                       value: _installed.contains(f.windowsName) ? f.windowsName : null,
                       isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Imprimante USB (Windows)',
+                      decoration: InputDecoration(
+                        labelText: tr('Imprimante USB (Windows)'),
                         border: OutlineInputBorder(),
                       ),
-                      hint: Text(_installed.isEmpty ? 'Aucune imprimante installée' : 'Choisir…'),
+                      hint: Text(_installed.isEmpty ? tr('Aucune imprimante installée') : tr('Choisir…')),
                       items: [for (final n in _installed) DropdownMenuItem(value: n, child: Text(n))],
                       onChanged: (v) => setState(() => f.windowsName = v),
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Actualiser la liste',
+                    tooltip: tr('Actualiser la liste'),
                     icon: const Icon(Icons.refresh),
                     onPressed: () => setState(() => _installed = installedWindowsPrinters()),
                   ),
@@ -158,8 +159,8 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
                     child: TextField(
                       key: Key('printer-$key-host'),
                       controller: f.host,
-                      decoration: const InputDecoration(
-                        labelText: 'Adresse IP',
+                      decoration: InputDecoration(
+                        labelText: tr('Adresse IP'),
                         hintText: '192.168.1.50',
                         border: OutlineInputBorder(),
                       ),
@@ -171,7 +172,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
                     child: TextField(
                       key: Key('printer-$key-port'),
                       controller: f.port,
-                      decoration: const InputDecoration(labelText: 'Port', border: OutlineInputBorder()),
+                      decoration: InputDecoration(labelText: tr('Port'), border: OutlineInputBorder()),
                       keyboardType: TextInputType.number,
                     ),
                   ),
@@ -186,7 +187,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
                   onSelectionChanged: (s) => setState(() => f.width = s.first),
                 ),
                 const SizedBox(width: 8),
-                OutlinedButton(key: Key('printer-$key-test'), onPressed: () => _test(f), child: const Text('Tester')),
+                OutlinedButton(key: Key('printer-$key-test'), onPressed: () => _test(f), child: Text(tr('Tester'))),
               ],
             ),
           ],
@@ -195,7 +196,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Imprimantes')),
+      appBar: AppBar(title: Text(tr('Imprimantes'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 820),
@@ -203,28 +204,24 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
             padding: const EdgeInsets.all(24),
             children: [
               Text(
-                'Imprimantes thermiques réseau (Wi-Fi ou câble Ethernet, port 9100)'
-                '${Platform.isWindows ? ' ou USB : installez d’abord le pilote de l’imprimante dans Windows' : ''}. '
-                'Une seule imprimante suffit : laissez Bar et Cuisine vides, elle imprimera aussi leurs bons.',
+                '${tr('Imprimantes thermiques réseau (Wi-Fi ou câble Ethernet, port 9100)')}'
+                '${Platform.isWindows ? tr(' ou USB : installez d’abord le pilote de l’imprimante dans Windows') : ''}. '
+                '${tr('Une seule imprimante suffit : laissez Bar et Cuisine vides, elle imprimera aussi leurs bons.')}',
               ),
               const SizedBox(height: 16),
-              section('Tickets clients et addition', 'Au comptoir.', _receipt, 'receipt'),
-              section('Bar', 'Bons des boissons. Vide = imprimante des tickets.', _bar, 'bar'),
-              section('Cuisine', 'Bons des plats. Vide = imprimante du bar.', _kitchen, 'kitchen'),
+              section(tr('Tickets clients et addition'), tr('Au comptoir.'), _receipt, 'receipt'),
+              section(tr('Bar'), tr('Bons des boissons. Vide = imprimante des tickets.'), _bar, 'bar'),
+              section(tr('Cuisine'), tr('Bons des plats. Vide = imprimante du bar.'), _kitchen, 'kitchen'),
               SwitchListTile(
                 key: const Key('printer-auto-receipt'),
-                title: const Text('Imprimer le ticket client automatiquement après paiement'),
+                title: Text(tr('Imprimer le ticket client automatiquement après paiement')),
                 value: _autoReceipt,
                 onChanged: (v) => setState(() => _autoReceipt = v),
               ),
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,
-                child: FilledButton(
-                  key: const Key('printers-save'),
-                  onPressed: _save,
-                  child: const Text('Enregistrer'),
-                ),
+                child: FilledButton(key: const Key('printers-save'), onPressed: _save, child: Text(tr('Enregistrer'))),
               ),
             ],
           ),

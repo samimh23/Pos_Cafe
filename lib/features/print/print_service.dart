@@ -16,6 +16,7 @@ import '../../core/sync/sync_event_types.dart';
 import '../cash/data/cash_repository.dart';
 import '../order/data/discounts.dart';
 import '../order/data/order_repository.dart' show amountsOf;
+import '../../core/i18n/i18n.dart';
 
 /// What was sent where by "Envoyer".
 class SendResult {
@@ -26,12 +27,12 @@ class SendResult {
 
   /// "Envoyé : 2 au bar, 1 en cuisine"
   String get message {
-    if (printed.isEmpty) return 'Rien de nouveau à envoyer.';
+    if (printed.isEmpty) return tr('Rien de nouveau à envoyer.');
     final parts = [
       if (printed['bar'] != null) '${printed['bar']} au bar',
       if (printed['kitchen'] != null) '${printed['kitchen']} en cuisine',
     ];
-    return parts.isEmpty ? 'Envoyé.' : 'Envoyé : ${parts.join(', ')}';
+    return parts.isEmpty ? tr('Envoyé.') : tr('Envoyé : {stations}', {'stations': parts.join(', ')});
   }
 }
 
@@ -103,13 +104,16 @@ class PrintService implements PrintActions {
     discountText:
         l.discountType == null
             ? null
-            : '${discountLabel(l.discountType, l.discountValue)} (${DiscountReasons.label(l.discountReason)})',
+            // Printed: always in French.
+            : inFrench(
+              () => '${discountLabel(l.discountType, l.discountValue)} (${DiscountReasons.label(l.discountReason)})',
+            ),
     discount: lineDiscount(amountsOf(l)),
   );
 
   Future<OrderRow> _order(String id) async {
     final o = await (_db.select(_db.orders)..where((o) => o.id.equals(id))).getSingleOrNull();
-    if (o == null) throw const PrintException('Ticket introuvable.');
+    if (o == null) throw PrintException(tr('Ticket introuvable.'));
     return o;
   }
 
@@ -121,7 +125,7 @@ class PrintService implements PrintActions {
 
   Future<PrinterConfig> _receiptPrinter() async {
     final p = (await settings()).receipt;
-    if (p == null) throw const PrintException('Aucune imprimante de tickets. Configurez-la : ⋮ → Imprimantes.');
+    if (p == null) throw PrintException(tr('Aucune imprimante de tickets. Configurez-la : ⋮ → Imprimantes.'));
     return p;
   }
 
@@ -150,7 +154,7 @@ class PrintService implements PrintActions {
       if (station != 'none') {
         final printer = s.forStation(station);
         if (printer == null) {
-          throw const PrintException('Aucune imprimante pour le bar ou la cuisine. Configurez-la : ⋮ → Imprimantes.');
+          throw PrintException(tr('Aucune imprimante pour le bar ou la cuisine. Configurez-la : ⋮ → Imprimantes.'));
         }
         try {
           await _transport.send(
@@ -200,7 +204,7 @@ class PrintService implements PrintActions {
       ];
       if (group.isEmpty) continue;
       final printer = s.forStation(station);
-      if (printer == null) throw const PrintException('Aucune imprimante pour le bar ou la cuisine.');
+      if (printer == null) throw PrintException(tr('Aucune imprimante pour le bar ou la cuisine.'));
       await _transport.send(
         printer,
         stationDocument(
@@ -209,7 +213,7 @@ class PrintService implements PrintActions {
           at: _now(),
           table: order.tableLabel,
           staff: staff,
-          cancelledBecause: CancelReasons.label(reason),
+          cancelledBecause: inFrench(() => CancelReasons.label(reason)),
           lines: [
             for (final (l, qty) in group)
               PrintLine(
@@ -254,7 +258,7 @@ class PrintService implements PrintActions {
   Future<void> printReceipt(String orderId) async {
     final printer = await _receiptPrinter();
     final order = await _order(orderId);
-    if (order.receiptNumber == null) throw const PrintException('Ce ticket n’est pas encore payé.');
+    if (order.receiptNumber == null) throw PrintException(tr('Ce ticket n’est pas encore payé.'));
     final lines = await _lines(orderId);
     final totals = OrderTotals.of(lines.map(amountsOf));
     final payments = await (_db.select(_db.payments)..where((p) => p.orderId.equals(orderId))).get();
@@ -289,7 +293,7 @@ class PrintService implements PrintActions {
   Future<void> printRefund(String orderId) async {
     final printer = await _receiptPrinter();
     final order = await _order(orderId);
-    if (order.status != 'refunded') throw const PrintException('Ce ticket n’a pas été remboursé.');
+    if (order.status != 'refunded') throw PrintException(tr('Ce ticket n’a pas été remboursé.'));
     final lines = await _lines(orderId);
     final refunds =
         await (_db.select(_db.payments)
@@ -299,7 +303,8 @@ class PrintService implements PrintActions {
               ..where((e) => e.entityId.equals(orderId) & e.type.equals(EventTypes.orderRefunded))
               ..limit(1))
             .getSingleOrNull();
-    final reason = event == null ? '' : CancelReasons.label(jsonDecode(event.payloadJson)['reason'] as String?);
+    final reason =
+        event == null ? '' : inFrench(() => CancelReasons.label(jsonDecode(event.payloadJson)['reason'] as String?));
     final names = {for (final s in await _db.select(_db.staffMembers).get()) s.id: s.name};
     await _transport.send(
       printer,

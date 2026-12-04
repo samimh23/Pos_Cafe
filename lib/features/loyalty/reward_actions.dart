@@ -2,6 +2,7 @@ import '../../core/api/pos_api.dart';
 import '../../core/lan/hub_client.dart';
 import '../order/data/order_repository.dart';
 import 'loyalty_reward.dart';
+import '../../core/i18n/i18n.dart';
 
 /// "Fidélité" on the ticket: the customer's 6-digit code from the Kahwti app.
 /// Needs internet: the backend holds the points.
@@ -21,7 +22,7 @@ class LocalRewardActions implements RewardActions {
 
   @override
   Future<RewardCheck> check(String orderId, String code) async {
-    if (!RegExp(r'^\d{6}$').hasMatch(code)) throw const OrderException('Le code fidélité a 6 chiffres.');
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) throw OrderException(tr('Le code fidélité a 6 chiffres.'));
     final reward = await _call(() => _api.checkReward(code));
     final plan = await _orders.planReward(orderId, reward);
     return RewardCheck(reward, plan.description);
@@ -41,12 +42,12 @@ class LocalRewardActions implements RewardActions {
       return LoyaltyReward.fromJson(await f());
     } on ApiException catch (e) {
       throw OrderException(switch (e.code) {
-        _ when e.isNetwork => 'Pas de connexion internet : impossible de vérifier le code fidélité.',
-        'REDEMPTION_NOT_FOUND' => 'Code inconnu ou expiré. Le client peut en créer un nouveau dans l’application.',
-        'REDEMPTION_USED' => 'Ce code a déjà été utilisé.',
-        'NOT_ENOUGH_POINTS' => 'Le client n’a plus assez de points pour cette récompense.',
-        'VALIDATION_ERROR' => 'Le code fidélité a 6 chiffres.',
-        'TOO_MANY_REQUESTS' => 'Trop d’essais. Patientez une minute.',
+        _ when e.isNetwork => tr('Pas de connexion internet : impossible de vérifier le code fidélité.'),
+        'REDEMPTION_NOT_FOUND' => tr('Code inconnu ou expiré. Le client peut en créer un nouveau dans l’application.'),
+        'REDEMPTION_USED' => tr('Ce code a déjà été utilisé.'),
+        'NOT_ENOUGH_POINTS' => tr('Le client n’a plus assez de points pour cette récompense.'),
+        'VALIDATION_ERROR' => tr('Le code fidélité a 6 chiffres.'),
+        'TOO_MANY_REQUESTS' => tr('Trop d’essais. Patientez une minute.'),
         _ => e.message,
       });
     }

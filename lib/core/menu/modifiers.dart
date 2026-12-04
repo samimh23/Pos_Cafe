@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../i18n/i18n.dart';
 
 /// A modifier option, e.g. "Extra shot +0.500".
 class ModifierOption {
@@ -47,9 +48,11 @@ class ModifierGroup {
   String? validate(Set<String> selectedIds) {
     final n = options.where((o) => selectedIds.contains(o.id)).length;
     if (n < minSelect) {
-      return minSelect == 1 ? '$name : choisissez une option' : '$name : choisissez au moins $minSelect';
+      return minSelect == 1
+          ? tr('{name} : choisissez une option', {'name': name})
+          : tr('{name} : choisissez au moins {n}', {'name': name, 'n': minSelect});
     }
-    if (n > maxSelect) return '$name : $maxSelect maximum';
+    if (n > maxSelect) return tr('{name} : {n} maximum', {'name': name, 'n': maxSelect});
     return null;
   }
 }

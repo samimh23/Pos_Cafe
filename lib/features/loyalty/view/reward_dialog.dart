@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../order/data/order_repository.dart';
 import '../loyalty_reward.dart';
 import '../reward_actions.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// "Fidélité" on the ticket: the cashier types the customer's 6-digit code,
 /// sees the reward and what it does on this ticket, then confirms.
@@ -63,14 +64,14 @@ class _RewardDialogState extends State<_RewardDialog> {
   Widget build(BuildContext context) {
     final checked = _checked;
     return AlertDialog(
-      title: const Text('Récompense fidélité'),
+      title: Text(tr('Récompense fidélité')),
       content: SizedBox(
         width: 380,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Le client montre le code à 6 chiffres affiché dans son application Kahwti.'),
+            Text(tr('Le client montre le code à 6 chiffres affiché dans son application Kahwti.')),
             const SizedBox(height: 16),
             TextField(
               key: const Key('reward-code'),
@@ -111,12 +112,12 @@ class _RewardDialogState extends State<_RewardDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('Annuler')),
+        TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(tr('Annuler'))),
         if (checked == null)
           FilledButton(
             key: const Key('reward-check'),
             onPressed: _busy ? null : _check,
-            child: Text(_busy ? 'Vérification…' : 'Vérifier'),
+            child: Text(_busy ? tr('Vérification…') : tr('Vérifier')),
           )
         else
           FilledButton.icon(
@@ -125,10 +126,10 @@ class _RewardDialogState extends State<_RewardDialog> {
             onPressed: _busy ? null : _apply,
             label: Text(
               _busy
-                  ? 'Un instant…'
+                  ? tr('Un instant…')
                   : checked.reward.gift
-                  ? 'Appliquer le cadeau'
-                  : 'Appliquer (−${checked.reward.points} pts)',
+                  ? tr('Appliquer le cadeau')
+                  : tr('Appliquer (−{n} pts)', {'n': checked.reward.points}),
             ),
           ),
       ],

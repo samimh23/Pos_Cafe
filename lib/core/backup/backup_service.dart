@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../config.dart';
 import '../db/app_database.dart';
 import '../providers.dart';
+import '../i18n/i18n.dart';
 
 /// One backup file and what is inside.
 class BackupInfo {
@@ -101,7 +102,9 @@ class BackupService {
     await _attached(file, () async {
       final version = (await _db.customSelect('PRAGMA bak.user_version').getSingle()).data.values.first as int;
       if (version != _db.schemaVersion) {
-        throw const BackupException('Cette sauvegarde vient d’une autre version de l’application. Mettez les deux à jour.');
+        throw BackupException(
+          tr('Cette sauvegarde vient d’une autre version de l’application. Mettez les deux à jour.'),
+        );
       }
       await _db.transaction(() async {
         for (final table in _db.allTables) {
@@ -110,7 +113,9 @@ class BackupService {
           final theirs = (await _columns('bak', name)).toSet();
           final cols = mine.where(theirs.contains).map((c) => '"$c"').join(', ');
           await _db.customStatement('DELETE FROM main."$name"');
-          if (cols.isNotEmpty) await _db.customStatement('INSERT INTO main."$name" ($cols) SELECT $cols FROM bak."$name"');
+          if (cols.isNotEmpty) {
+            await _db.customStatement('INSERT INTO main."$name" ($cols) SELECT $cols FROM bak."$name"');
+          }
         }
       });
     });
@@ -131,13 +136,11 @@ class BackupService {
       int.parse(h.substring(4, 6)),
     );
     return _attached(file, () async {
-      final identity = await _db
-          .customSelect("SELECT value FROM bak.kv_entries WHERE key = 'device_identity'")
-          .getSingleOrNull();
+      final identity =
+          await _db.customSelect("SELECT value FROM bak.kv_entries WHERE key = 'device_identity'").getSingleOrNull();
       final id = identity == null ? null : jsonDecode(identity.read<String>('value')) as Map<String, dynamic>;
-      final pending = await _db
-          .customSelect('SELECT count(*) AS n FROM bak.outbox_events WHERE rejected_code IS NULL')
-          .getSingle();
+      final pending =
+          await _db.customSelect('SELECT count(*) AS n FROM bak.outbox_events WHERE rejected_code IS NULL').getSingle();
       final orders = await _db.customSelect('SELECT count(*) AS n FROM bak.orders').getSingle();
       return BackupInfo(
         file: file,

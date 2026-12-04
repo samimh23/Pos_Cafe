@@ -14,6 +14,7 @@ import '../data/discounts.dart';
 import '../data/order_repository.dart';
 import '../view_model/order_view_model.dart';
 import 'approval_dialog.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// Today's paid and refunded tickets on this POS (since midnight).
 final todayTicketsProvider = StreamProvider.autoDispose<List<OrderRow>>((ref) {
@@ -32,12 +33,12 @@ class TicketsScreen extends ConsumerWidget {
         d == null ? '' : '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Tickets du jour')),
+      appBar: AppBar(title: Text(tr('Tickets du jour'))),
       body:
           tickets == null
               ? const Center(child: CircularProgressIndicator())
               : tickets.isEmpty
-              ? const Center(child: Text('Aucun ticket encaissé aujourd’hui.'))
+              ? Center(child: Text(tr('Aucun ticket encaissé aujourd’hui.')))
               : ListView.separated(
                 padding: const EdgeInsets.all(16),
                 itemCount: tickets.length,
@@ -50,15 +51,15 @@ class TicketsScreen extends ConsumerWidget {
                     leading: Icon(refunded ? Icons.undo : Icons.receipt_long),
                     title: Text(o.receiptNumber ?? '—'),
                     subtitle: Text(
-                      '${time(o.closedAt)} · ${o.tableLabel == null ? 'Comptoir' : 'Table ${o.tableLabel}'}',
+                      '${time(o.closedAt)} · ${o.tableLabel == null ? tr('Comptoir') : tr('Table {table}', {'table': o.tableLabel})}',
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (refunded)
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.only(right: 8),
-                            child: Chip(label: Text('Remboursé'), visualDensity: VisualDensity.compact),
+                            child: Chip(label: Text(tr('Remboursé')), visualDensity: VisualDensity.compact),
                           ),
                         Text(
                           Money(o.total).toString(),
@@ -83,7 +84,7 @@ class TicketsScreen extends ConsumerWidget {
       context: context,
       builder:
           (c) => AlertDialog(
-            title: Text('Ticket ${o.receiptNumber}'),
+            title: Text(tr('Ticket {number}', {'number': o.receiptNumber})),
             content: SizedBox(
               width: 420,
               child: Column(
@@ -110,8 +111,8 @@ class TicketsScreen extends ConsumerWidget {
                         Expanded(
                           child: Text(
                             p.amount < 0
-                                ? 'Remboursé (${p.method == 'card' ? 'carte' : 'espèces'})'
-                                : (p.method == 'card' ? 'Carte' : 'Espèces'),
+                                ? (p.method == 'card' ? tr('Remboursé (carte)') : tr('Remboursé (espèces)'))
+                                : (p.method == 'card' ? tr('Carte') : tr('Espèces')),
                           ),
                         ),
                         Text(Money(p.amount).toDecimalString()),
@@ -125,22 +126,22 @@ class TicketsScreen extends ConsumerWidget {
                 TextButton.icon(
                   key: const Key('ticket-loyalty-qr'),
                   icon: const Icon(Icons.qr_code_2),
-                  label: const Text('QR fidélité'),
+                  label: Text(tr('QR fidélité')),
                   onPressed: () => Navigator.pop(c, 'loyalty'),
                 ),
               TextButton(
                 key: const Key('ticket-reprint'),
                 onPressed: () => Navigator.pop(c, o.status == 'refunded' ? 'print-refund' : 'reprint'),
-                child: Text(o.status == 'refunded' ? 'Imprimer le remboursement' : 'Réimprimer'),
+                child: Text(o.status == 'refunded' ? tr('Imprimer le remboursement') : tr('Réimprimer')),
               ),
               if (o.status == 'paid')
                 FilledButton.tonalIcon(
                   key: const Key('ticket-refund'),
                   icon: const Icon(Icons.undo),
-                  label: const Text('Rembourser'),
+                  label: Text(tr('Rembourser')),
                   onPressed: () => Navigator.pop(c, 'refund'),
                 ),
-              TextButton(onPressed: () => Navigator.pop(c), child: const Text('Fermer')),
+              TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Fermer'))),
             ],
           ),
     );
@@ -160,22 +161,27 @@ class TicketsScreen extends ConsumerWidget {
       case 'loyalty':
         await showLoyaltyQr(context, url: loyaltyUrl!, receiptNumber: o.receiptNumber ?? '');
       case 'reprint':
-        await tryPrint(() => printer.printReceipt(o.id), 'Ticket réimprimé ✓');
+        await tryPrint(() => printer.printReceipt(o.id), tr('Ticket réimprimé ✓'));
       case 'print-refund':
-        await tryPrint(() => printer.printRefund(o.id), 'Remboursement imprimé ✓');
+        await tryPrint(() => printer.printRefund(o.id), tr('Remboursement imprimé ✓'));
       case 'refund':
         final approval = await askCancelApproval(
           context,
           ref,
-          what: 'Rembourser le ticket ${o.receiptNumber} (${Money(o.total)})',
+          what: tr('Rembourser le ticket {number} ({amount})', {'number': o.receiptNumber, 'amount': Money(o.total)}),
         );
         if (approval == null || !context.mounted) return;
         final drawer = ref.read(deviceIdentityProvider).value?.deviceId ?? '';
         try {
           await ref.read(orderRepositoryProvider).refund(o.id, approval: approval, drawerId: drawer);
-          messenger.showSnackBar(SnackBar(content: Text('Ticket ${o.receiptNumber} remboursé ✓')));
+          messenger.showSnackBar(
+            SnackBar(content: Text(tr('Ticket {number} remboursé ✓', {'number': o.receiptNumber}))),
+          );
           if (ref.read(printerSettingsProvider).value?.receipt != null) {
-            await tryPrint(() => printer.printRefund(o.id), 'Ticket ${o.receiptNumber} remboursé · reçu imprimé ✓');
+            await tryPrint(
+              () => printer.printRefund(o.id),
+              tr('Ticket {number} remboursé · reçu imprimé ✓', {'number': o.receiptNumber}),
+            );
           }
         } on OrderException catch (e) {
           messenger.showSnackBar(SnackBar(content: Text(e.message)));

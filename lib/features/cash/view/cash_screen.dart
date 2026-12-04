@@ -10,6 +10,7 @@ import '../../print/print_providers.dart';
 import '../data/cash_repository.dart';
 import '../view_model/cash_view_model.dart';
 import 'cash_dialogs.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// App bar chip: "Caisse ouverte" / "Caisse fermée" → the Caisse screen.
 /// Only on POS that take payments (they have a cash drawer).
@@ -21,12 +22,12 @@ class CashChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(canTakePaymentsProvider)) return const SizedBox.shrink();
     final open = ref.watch(openCashSessionProvider).value != null;
-    final label = open ? 'Caisse ouverte' : 'Caisse fermée';
+    final label = open ? tr('Caisse ouverte') : tr('Caisse fermée');
     return ActionChip(
       key: const Key('cash-chip'),
       tooltip: label,
       avatar: Icon(Icons.point_of_sale, size: 18, color: open ? Colors.green : Colors.grey),
-      label: Text(compact ? (open ? 'Ouverte' : 'Fermée') : label),
+      label: Text(compact ? (open ? tr('Ouverte') : tr('Fermée')) : label),
       onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CashScreen())),
     );
   }
@@ -65,10 +66,10 @@ class CashScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Caisse'),
+        title: Text(tr('Caisse')),
         actions: [
           IconButton(
-            tooltip: 'Actualiser',
+            tooltip: tr('Actualiser'),
             icon: const Icon(Icons.refresh),
             onPressed: () => ref.invalidate(cashSummaryProvider),
           ),
@@ -83,10 +84,10 @@ class CashScreen extends ConsumerWidget {
               if (session == null) ...[
                 const Icon(Icons.point_of_sale, size: 56),
                 const SizedBox(height: 12),
-                Text('Caisse fermée', style: text.headlineSmall, textAlign: TextAlign.center),
+                Text(tr('Caisse fermée'), style: text.headlineSmall, textAlign: TextAlign.center),
                 const SizedBox(height: 8),
-                const Text(
-                  'Ouvrez la caisse avec le fond de caisse avant le premier encaissement.',
+                Text(
+                  tr('Ouvrez la caisse avec le fond de caisse avant le premier encaissement.'),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 20),
@@ -94,7 +95,7 @@ class CashScreen extends ConsumerWidget {
                   child: FilledButton.icon(
                     key: const Key('cash-open'),
                     icon: const Icon(Icons.lock_open),
-                    label: const Text('Ouvrir la caisse'),
+                    label: Text(tr('Ouvrir la caisse')),
                     onPressed: () => openDrawer(context, ref),
                   ),
                 ),
@@ -102,7 +103,7 @@ class CashScreen extends ConsumerWidget {
                 switch (summary) {
                   AsyncData(value: final s?) => _OpenDrawer(summary: s),
                   AsyncError(:final error) => Text(
-                    error is OrderException ? error.message : 'Erreur : $error',
+                    error is OrderException ? error.message : tr('Erreur : {error}', {'error': error}),
                     style: TextStyle(color: Theme.of(context).colorScheme.error),
                   ),
                   _ => const Center(child: CircularProgressIndicator()),
@@ -158,7 +159,7 @@ class _OpenDrawer extends ConsumerWidget {
                 ? () async {
                   try {
                     await ref.read(printServiceProvider).printCashReport(closing!, drawer: drawer);
-                    messenger.showSnackBar(const SnackBar(content: Text('Clôture imprimée ✓')));
+                    messenger.showSnackBar(SnackBar(content: Text(tr('Clôture imprimée ✓'))));
                   } on PrintException catch (e) {
                     messenger.showSnackBar(SnackBar(content: Text(e.message)));
                   }
@@ -171,26 +172,28 @@ class _OpenDrawer extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Caisse ouverte', style: text.headlineSmall),
-        Text('Depuis ${time(s.openedAt)}${s.openedBy == null ? '' : ' · ${s.openedBy}'}'),
+        Text(tr('Caisse ouverte'), style: text.headlineSmall),
+        Text('${tr('Depuis {time}', {'time': time(s.openedAt)})}${s.openedBy == null ? '' : ' · ${s.openedBy}'}'),
         const SizedBox(height: 16),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                row('Fond de caisse', s.openingFloat),
-                row('Ventes espèces', s.cashSales, key: const Key('sum-cash-sales')),
-                row('Entrées d’argent', s.cashIn),
-                row('Sorties d’argent', -s.cashOut),
+                row(tr('Fond de caisse'), s.openingFloat),
+                row(tr('Ventes espèces'), s.cashSales, key: const Key('sum-cash-sales')),
+                row(tr('Entrées d’argent'), s.cashIn),
+                row(tr('Sorties d’argent'), -s.cashOut),
                 const Divider(),
-                row('Espèces attendues', s.expectedCash, key: const Key('sum-expected'), style: text.titleLarge),
+                row(tr('Espèces attendues'), s.expectedCash, key: const Key('sum-expected'), style: text.titleLarge),
                 const SizedBox(height: 8),
-                row('Ventes carte (TPE)', s.cardSales, key: const Key('sum-card-sales')),
+                row(tr('Ventes carte (TPE)'), s.cardSales, key: const Key('sum-card-sales')),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '${s.ticketCount} ticket${s.ticketCount > 1 ? 's' : ''} encaissé${s.ticketCount > 1 ? 's' : ''}',
+                    s.ticketCount > 1
+                        ? tr('{n} tickets encaissés', {'n': s.ticketCount})
+                        : tr('{n} ticket encaissé', {'n': s.ticketCount}),
                   ),
                 ),
               ],
@@ -205,19 +208,19 @@ class _OpenDrawer extends ConsumerWidget {
             OutlinedButton.icon(
               key: const Key('cash-in'),
               icon: const Icon(Icons.add),
-              label: const Text('Entrée d’argent'),
+              label: Text(tr('Entrée d’argent')),
               onPressed: () => move(true),
             ),
             OutlinedButton.icon(
               key: const Key('cash-out'),
               icon: const Icon(Icons.remove),
-              label: const Text('Sortie d’argent'),
+              label: Text(tr('Sortie d’argent')),
               onPressed: () => move(false),
             ),
             FilledButton.icon(
               key: const Key('cash-close'),
               icon: const Icon(Icons.lock),
-              label: const Text('Clôturer la caisse'),
+              label: Text(tr('Clôturer la caisse')),
               onPressed: close,
             ),
           ],
@@ -225,13 +228,15 @@ class _OpenDrawer extends ConsumerWidget {
         if (s.openTickets > 0) ...[
           const SizedBox(height: 8),
           Text(
-            '${s.openTickets} ticket${s.openTickets > 1 ? 's' : ''} encore ouvert${s.openTickets > 1 ? 's' : ''} dans le café.',
+            s.openTickets > 1
+                ? tr('{n} tickets encore ouverts dans le café.', {'n': s.openTickets})
+                : tr('1 ticket encore ouvert dans le café.'),
             style: TextStyle(color: Theme.of(context).colorScheme.tertiary),
           ),
         ],
         if (s.movements.isNotEmpty) ...[
           const SizedBox(height: 20),
-          Text('Mouvements', style: text.titleMedium),
+          Text(tr('Mouvements'), style: text.titleMedium),
           for (final m in s.movements)
             ListTile(
               dense: true,

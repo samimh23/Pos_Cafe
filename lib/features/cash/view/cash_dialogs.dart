@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/money/money.dart';
 import '../data/cash_repository.dart';
+import '../../../core/i18n/i18n.dart';
 
 Money? parseAmount(String text) => Money.tryParse(text.trim().replaceAll(',', '.'));
 
@@ -29,14 +30,14 @@ class _OpenDrawerDialogState extends State<_OpenDrawerDialog> {
   Widget build(BuildContext context) {
     final amount = parseAmount(_input.text);
     return AlertDialog(
-      title: const Text('Ouvrir la caisse'),
+      title: Text(tr('Ouvrir la caisse')),
       content: SizedBox(
         width: 380,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Comptez les espèces déjà dans le tiroir (le fond de caisse).'),
+            Text(tr('Comptez les espèces déjà dans le tiroir (le fond de caisse).')),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -54,7 +55,7 @@ class _OpenDrawerDialogState extends State<_OpenDrawerDialog> {
               key: const Key('float-input'),
               controller: _input,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Fond de caisse (DT)', border: OutlineInputBorder()),
+              decoration: InputDecoration(labelText: tr('Fond de caisse (DT)'), border: OutlineInputBorder()),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}),
             ),
@@ -62,11 +63,11 @@ class _OpenDrawerDialogState extends State<_OpenDrawerDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler'))),
         FilledButton(
           key: const Key('cash-open-confirm'),
           onPressed: amount == null || amount.isNegative ? null : () => Navigator.pop(context, amount),
-          child: const Text('Ouvrir'),
+          child: Text(tr('Ouvrir')),
         ),
       ],
     );
@@ -100,7 +101,7 @@ class _MovementDialogState extends State<_MovementDialog> {
     final amount = parseAmount(_amount.text);
     final ok = amount != null && amount > Money.zero && _reason.text.trim().isNotEmpty;
     return AlertDialog(
-      title: Text(widget.cashIn ? 'Entrée d’argent' : 'Sortie d’argent'),
+      title: Text(widget.cashIn ? tr('Entrée d’argent') : tr('Sortie d’argent')),
       content: SizedBox(
         width: 380,
         child: Column(
@@ -110,7 +111,7 @@ class _MovementDialogState extends State<_MovementDialog> {
               key: const Key('move-amount'),
               controller: _amount,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Montant (DT)', border: OutlineInputBorder()),
+              decoration: InputDecoration(labelText: tr('Montant (DT)'), border: OutlineInputBorder()),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}),
             ),
@@ -119,8 +120,8 @@ class _MovementDialogState extends State<_MovementDialog> {
               key: const Key('move-reason'),
               controller: _reason,
               decoration: InputDecoration(
-                labelText: 'Motif',
-                hintText: widget.cashIn ? 'Monnaie apportée…' : 'Fournisseur pain, courses…',
+                labelText: tr('Motif'),
+                hintText: widget.cashIn ? tr('Monnaie apportée…') : tr('Fournisseur pain, courses…'),
                 border: const OutlineInputBorder(),
               ),
               onChanged: (_) => setState(() {}),
@@ -129,11 +130,11 @@ class _MovementDialogState extends State<_MovementDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler'))),
         FilledButton(
           key: const Key('move-confirm'),
           onPressed: ok ? () => Navigator.pop(context, (amount, _reason.text.trim())) : null,
-          child: const Text('Enregistrer'),
+          child: Text(tr('Enregistrer')),
         ),
       ],
     );
@@ -171,27 +172,31 @@ class _CloseDialogState extends State<_CloseDialog> {
     final gap = counted == null ? null : counted - widget.expected;
     final text = Theme.of(context).textTheme;
     return AlertDialog(
-      title: const Text('Clôturer la caisse'),
+      title: Text(tr('Clôturer la caisse')),
       content: SizedBox(
         width: 420,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Comptez les espèces du tiroir et saisissez le total.'),
+            Text(tr('Comptez les espèces du tiroir et saisissez le total.')),
             const SizedBox(height: 12),
             TextField(
               key: const Key('close-counted'),
               controller: _counted,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Espèces comptées (DT)', border: OutlineInputBorder()),
+              decoration: InputDecoration(labelText: tr('Espèces comptées (DT)'), border: OutlineInputBorder()),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 12),
             if (gap != null)
               Text(
-                gap.isZero ? 'Caisse juste ✓' : (gap.isNegative ? 'Il manque ${-gap}' : 'Excédent de $gap'),
+                gap.isZero
+                    ? tr('Caisse juste ✓')
+                    : (gap.isNegative
+                        ? tr('Il manque {amount}', {'amount': -gap})
+                        : tr('Excédent de {amount}', {'amount': gap})),
                 key: const Key('close-gap'),
                 style: text.titleLarge?.copyWith(color: gapColor(gap)),
               ),
@@ -199,9 +204,9 @@ class _CloseDialogState extends State<_CloseDialog> {
             TextField(
               key: const Key('close-note'),
               controller: _note,
-              decoration: const InputDecoration(
-                labelText: 'Commentaire (facultatif)',
-                hintText: 'Ex. erreur de rendu sur un billet de 20',
+              decoration: InputDecoration(
+                labelText: tr('Commentaire (facultatif)'),
+                hintText: tr('Ex. erreur de rendu sur un billet de 20'),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -209,11 +214,11 @@ class _CloseDialogState extends State<_CloseDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler'))),
         FilledButton(
           key: const Key('close-confirm'),
           onPressed: counted == null || counted.isNegative ? null : () => Navigator.pop(context, (counted, _note.text)),
-          child: const Text('Clôturer'),
+          child: Text(tr('Clôturer')),
         ),
       ],
     );
@@ -228,64 +233,72 @@ Color gapColor(Money gap) {
 
 /// The closing report ("Z") shown right after closing.
 /// [onPrint]: prints the report on the receipt printer (null = no printer here).
-Future<void> showClosingReport(BuildContext context, CashClosing c, {Future<void> Function()? onPrint}) =>
-    showDialog<void>(
-      context: context,
-      builder: (context) {
-        final s = c.summary;
-        final text = Theme.of(context).textTheme;
-        Widget row(String label, Money m, {Key? key, TextStyle? style}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Row(
-            children: [Expanded(child: Text(label, style: style)), Text(m.toString(), key: key, style: style)],
-          ),
-        );
-        String time(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-        return AlertDialog(
-          key: const Key('closing-report'),
-          title: const Text('Clôture de caisse'),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Ouverte à ${time(s.openedAt)}${s.openedBy == null ? '' : ' par ${s.openedBy}'} · '
-                  'clôturée à ${time(c.closedAt)}${c.closedBy == null ? '' : ' par ${c.closedBy}'}',
-                ),
-                Text('${s.ticketCount} ticket${s.ticketCount > 1 ? 's' : ''} encaissé${s.ticketCount > 1 ? 's' : ''}'),
-                const Divider(height: 24),
-                row('Fond de caisse', s.openingFloat),
-                row('Ventes espèces', s.cashSales),
-                row('Entrées d’argent', s.cashIn),
-                row('Sorties d’argent', -s.cashOut),
-                row('Espèces attendues', s.expectedCash, style: text.titleMedium),
-                row('Espèces comptées', c.counted, style: text.titleMedium),
-                row(
-                  'Écart',
-                  c.difference,
-                  key: const Key('report-gap'),
-                  style: text.titleLarge?.copyWith(color: gapColor(c.difference)),
-                ),
-                const Divider(height: 24),
-                row('Ventes carte (TPE)', s.cardSales),
-                if (!s.discounts.isZero) row('Remises & offerts', -s.discounts),
-                if (!s.refunds.isZero) row('Remboursements', -s.refunds),
-                if (c.note != null) ...[const SizedBox(height: 8), Text('Commentaire : ${c.note}')],
-              ],
-            ),
-          ),
-          actions: [
-            if (onPrint != null)
-              TextButton.icon(
-                key: const Key('report-print'),
-                icon: const Icon(Icons.print),
-                label: const Text('Imprimer'),
-                onPressed: onPrint,
-              ),
-            FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Terminer')),
-          ],
-        );
-      },
+Future<void> showClosingReport(
+  BuildContext context,
+  CashClosing c, {
+  Future<void> Function()? onPrint,
+}) => showDialog<void>(
+  context: context,
+  builder: (context) {
+    final s = c.summary;
+    final text = Theme.of(context).textTheme;
+    Widget row(String label, Money m, {Key? key, TextStyle? style}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(children: [Expanded(child: Text(label, style: style)), Text(m.toString(), key: key, style: style)]),
     );
+    String time(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    return AlertDialog(
+      key: const Key('closing-report'),
+      title: Text(tr('Clôture de caisse')),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${s.openedBy == null ? tr('Ouverte à {time}', {'time': time(s.openedAt)}) : tr('Ouverte à {time} par {name}', {'time': time(s.openedAt), 'name': s.openedBy})} · '
+              '${c.closedBy == null ? tr('clôturée à {time}', {'time': time(c.closedAt)}) : tr('clôturée à {time} par {name}', {'time': time(c.closedAt), 'name': c.closedBy})}',
+            ),
+            Text(
+              s.ticketCount > 1
+                  ? tr('{n} tickets encaissés', {'n': s.ticketCount})
+                  : tr('{n} ticket encaissé', {'n': s.ticketCount}),
+            ),
+            const Divider(height: 24),
+            row(tr('Fond de caisse'), s.openingFloat),
+            row(tr('Ventes espèces'), s.cashSales),
+            row(tr('Entrées d’argent'), s.cashIn),
+            row(tr('Sorties d’argent'), -s.cashOut),
+            row(tr('Espèces attendues'), s.expectedCash, style: text.titleMedium),
+            row(tr('Espèces comptées'), c.counted, style: text.titleMedium),
+            row(
+              tr('Écart'),
+              c.difference,
+              key: const Key('report-gap'),
+              style: text.titleLarge?.copyWith(color: gapColor(c.difference)),
+            ),
+            const Divider(height: 24),
+            row(tr('Ventes carte (TPE)'), s.cardSales),
+            if (!s.discounts.isZero) row(tr('Remises & offerts'), -s.discounts),
+            if (!s.refunds.isZero) row(tr('Remboursements'), -s.refunds),
+            if (c.note != null) ...[
+              const SizedBox(height: 8),
+              Text(tr('Commentaire : {note}', {'note': c.note})),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        if (onPrint != null)
+          TextButton.icon(
+            key: const Key('report-print'),
+            icon: const Icon(Icons.print),
+            label: Text(tr('Imprimer')),
+            onPressed: onPrint,
+          ),
+        FilledButton(onPressed: () => Navigator.pop(context), child: Text(tr('Terminer'))),
+      ],
+    );
+  },
+);

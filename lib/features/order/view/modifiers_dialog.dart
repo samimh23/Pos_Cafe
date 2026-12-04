@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/menu/modifiers.dart';
 import '../../../core/money/money.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// Lets the cashier pick options (size, extras…). Returns the chosen options, or null if cancelled.
 Future<List<ModifierOption>?> showModifiersDialog(
@@ -94,11 +95,11 @@ class _ModifiersDialogState extends State<_ModifiersDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler'))),
         FilledButton(
           key: const Key('modifiers-confirm'),
           onPressed: error == null ? () => Navigator.pop(context, _chosen) : null,
-          child: const Text('Ajouter'),
+          child: Text(tr('Ajouter')),
         ),
       ],
     );

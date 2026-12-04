@@ -8,8 +8,15 @@ import '../../../core/lan/hub_widgets.dart';
 import '../../../core/sync/sync_controller.dart';
 import '../view_model/pin_login_view_model.dart';
 import '../view_model/staff_session.dart';
+import '../../../core/i18n/i18n.dart';
+import '../../../core/i18n/language_button.dart';
 
-const _roleLabel = {'manager': 'Gérant', 'cashier': 'Caissier', 'server': 'Serveur', 'kitchen': 'Cuisine'};
+Map<String, String> get _roleLabel => {
+  'manager': tr('Gérant'),
+  'cashier': tr('Caissier'),
+  'server': tr('Serveur'),
+  'kitchen': tr('Cuisine'),
+};
 
 /// "Qui êtes-vous ?" — staff tiles, then the PIN pad. Works offline.
 class StaffLoginScreen extends ConsumerWidget {
@@ -22,7 +29,10 @@ class StaffLoginScreen extends ConsumerWidget {
     final staff = ref.watch(staffListProvider).value;
 
     return Scaffold(
-      appBar: AppBar(title: PosTitle(name: identity.name, code: identity.deviceCode)),
+      appBar: AppBar(
+        title: PosTitle(name: identity.name, code: identity.deviceCode),
+        actions: const [LanguageButton(), SizedBox(width: 8)],
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
@@ -52,10 +62,10 @@ class _NoStaff extends ConsumerWidget {
       children: [
         const Icon(Icons.group_add_outlined, size: 56),
         const SizedBox(height: 16),
-        Text('Aucun membre du personnel', style: Theme.of(context).textTheme.titleLarge),
+        Text(tr('Aucun membre du personnel'), style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
-        const Text(
-          'Ajoutez votre personnel dans Kahwti → Personnel (sur le web), puis synchronisez cette caisse.',
+        Text(
+          tr('Ajoutez votre personnel dans Kahwti → Personnel (sur le web), puis synchronisez cette caisse.'),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 20),
@@ -63,7 +73,7 @@ class _NoStaff extends ConsumerWidget {
           key: const Key('sync-staff'),
           onPressed: syncing ? null : () => ref.read(syncControllerProvider.notifier).syncNow(),
           icon: const Icon(Icons.sync),
-          label: Text(syncing ? 'Synchronisation…' : 'Synchroniser'),
+          label: Text(syncing ? tr('Synchronisation…') : tr('Synchroniser')),
         ),
       ],
     );
@@ -79,7 +89,7 @@ class _StaffPicker extends ConsumerWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Qui êtes-vous ?', style: Theme.of(context).textTheme.headlineSmall),
+        Text(tr('Qui êtes-vous ?'), style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 20),
         Wrap(
           spacing: 12,
@@ -159,7 +169,7 @@ class _PinPad extends ConsumerWidget {
         children: [
           Text(staff.name, style: text.headlineSmall),
           const SizedBox(height: 4),
-          const Text('Entrez votre code'),
+          Text(tr('Entrez votre code')),
           const SizedBox(height: 16),
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -232,7 +242,7 @@ class _PinPad extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 12),
-          TextButton(onPressed: vm.back, child: const Text('← Changer de personne')),
+          TextButton(onPressed: vm.back, child: Text(tr('← Changer de personne'))),
         ],
       ),
     );

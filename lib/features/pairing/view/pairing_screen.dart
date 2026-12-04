@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/backup/backup_service.dart';
 import '../../../core/config.dart';
+import '../../../core/i18n/language_button.dart';
 import '../view_model/pairing_view_model.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// First screen of a new POS: link it to a café with the code from the owner app.
 class PairingScreen extends ConsumerStatefulWidget {
@@ -15,7 +17,7 @@ class PairingScreen extends ConsumerStatefulWidget {
 
 class _PairingScreenState extends ConsumerState<PairingScreen> {
   final _code = TextEditingController();
-  final _name = TextEditingController(text: 'Caisse principale');
+  final _name = TextEditingController(text: tr('Caisse principale'));
 
   @override
   void dispose() {
@@ -33,51 +35,54 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     if (!mounted) return;
     final chosen = await showDialog<BackupInfo>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Restaurer une sauvegarde'),
-        content: SizedBox(
-          width: 480,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Copiez les sauvegardes de l’ancienne caisse (clé USB…) dans ce dossier, puis choisissez la plus récente :\n$folder',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-              if (backups.isEmpty)
-                const Text('Aucune sauvegarde trouvée dans ce dossier.')
-              else
-                Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (final b in backups)
-                        ListTile(
-                          key: Key('backup-${_two(b.createdAt.day)}${_two(b.createdAt.hour)}${_two(b.createdAt.minute)}'),
-                          leading: const Icon(Icons.save_alt),
-                          title: Text(
-                            '${_two(b.createdAt.day)}/${_two(b.createdAt.month)}/${b.createdAt.year} à '
-                            '${_two(b.createdAt.hour)}:${_two(b.createdAt.minute)}',
-                          ),
-                          subtitle: Text(
-                            [
-                              if (b.deviceCode != null) '${b.deviceCode} · ${b.deviceName}',
-                              '${b.orders} ticket(s)',
-                              '${b.pendingEvents} opération(s) non envoyée(s)',
-                            ].join(' — '),
-                          ),
-                          onTap: () => Navigator.pop(context, b),
-                        ),
-                    ],
+      builder:
+          (context) => AlertDialog(
+            title: Text(tr('Restaurer une sauvegarde')),
+            content: SizedBox(
+              width: 480,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${tr('Copiez les sauvegardes de l’ancienne caisse (clé USB…) dans ce dossier, puis choisissez la plus récente :')}\n$folder',
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
-                ),
-            ],
+                  const SizedBox(height: 12),
+                  if (backups.isEmpty)
+                    Text(tr('Aucune sauvegarde trouvée dans ce dossier.'))
+                  else
+                    Flexible(
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          for (final b in backups)
+                            ListTile(
+                              key: Key(
+                                'backup-${_two(b.createdAt.day)}${_two(b.createdAt.hour)}${_two(b.createdAt.minute)}',
+                              ),
+                              leading: const Icon(Icons.save_alt),
+                              title: Text(
+                                '${_two(b.createdAt.day)}/${_two(b.createdAt.month)}/${b.createdAt.year} · '
+                                '${_two(b.createdAt.hour)}:${_two(b.createdAt.minute)}',
+                              ),
+                              subtitle: Text(
+                                [
+                                  if (b.deviceCode != null) '${b.deviceCode} · ${b.deviceName}',
+                                  tr('{n} ticket(s)', {'n': b.orders}),
+                                  tr('{n} opération(s) non envoyée(s)', {'n': b.pendingEvents}),
+                                ].join(' — '),
+                              ),
+                              onTap: () => Navigator.pop(context, b),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler')))],
           ),
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler'))],
-      ),
     );
     if (chosen != null) await vm.restoreBackup(chosen);
   }
@@ -90,6 +95,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     final text = Theme.of(context).textTheme;
 
     return Scaffold(
+      appBar: AppBar(actions: const [LanguageButton(), SizedBox(width: 8)]),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
@@ -101,10 +107,10 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
               children: [
                 const Icon(Icons.point_of_sale, size: 64),
                 const SizedBox(height: 16),
-                Text('Associer cette caisse', style: text.headlineMedium, textAlign: TextAlign.center),
+                Text(tr('Associer cette caisse'), style: text.headlineMedium, textAlign: TextAlign.center),
                 const SizedBox(height: 8),
                 Text(
-                  'Entrez le code affiché dans l\'application du propriétaire.',
+                  tr('Entrez le code affiché dans l\'application du propriétaire.'),
                   style: text.bodyMedium,
                   textAlign: TextAlign.center,
                 ),
@@ -113,19 +119,23 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
                   key: const Key('pairing-code'),
                   controller: _code,
                   textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(labelText: 'Code (ex: K7Q2-M9XD)', border: OutlineInputBorder()),
+                  decoration: InputDecoration(labelText: tr('Code (ex: K7Q2-M9XD)'), border: OutlineInputBorder()),
                   onSubmitted: (_) => _submit(),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   key: const Key('pairing-name'),
                   controller: _name,
-                  decoration: const InputDecoration(labelText: 'Nom de la caisse', border: OutlineInputBorder()),
+                  decoration: InputDecoration(labelText: tr('Nom de la caisse'), border: OutlineInputBorder()),
                   onSubmitted: (_) => _submit(),
                 ),
                 if (state.restored != null) ...[
                   const SizedBox(height: 12),
-                  Text(state.restored!, key: const Key('pairing-restored'), style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+                  Text(
+                    state.restored!,
+                    key: const Key('pairing-restored'),
+                    style: TextStyle(color: Theme.of(context).colorScheme.primary),
+                  ),
                 ],
                 if (state.error != null) ...[
                   const SizedBox(height: 12),
@@ -140,7 +150,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
                     child:
                         state.submitting
                             ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Text('Associer'),
+                            : Text(tr('Associer')),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -148,10 +158,14 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
                   key: const Key('pairing-restore'),
                   onPressed: state.submitting ? null : _chooseBackup,
                   icon: const Icon(Icons.restore),
-                  label: const Text('Remplacer une caisse cassée : restaurer une sauvegarde'),
+                  label: Text(tr('Remplacer une caisse cassée : restaurer une sauvegarde')),
                 ),
                 const SizedBox(height: 8),
-                Text('Serveur: ${AppConfig.apiUrl}', style: text.bodySmall, textAlign: TextAlign.center),
+                Text(
+                  tr('Serveur : {url}', {'url': AppConfig.apiUrl}),
+                  style: text.bodySmall,
+                  textAlign: TextAlign.center,
+                ),
               ],
             ),
           ),

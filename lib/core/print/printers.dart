@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import '../i18n/i18n.dart';
 
 /// A thermal printer: on the network ("192.168.1.50", port 9100) or a USB printer
 /// installed in Windows ([windowsName]). 80 mm paper = 48 characters, 58 mm = 32.
@@ -122,7 +123,11 @@ class NetworkPrinterTransport implements PrinterTransport {
       socket.add(bytes);
       await socket.flush();
     } on SocketException {
-      throw PrintException('Imprimante injoignable (${printer.label}). Vérifiez qu’elle est allumée et sur le Wi-Fi.');
+      throw PrintException(
+        tr('Imprimante injoignable ({printer}). Vérifiez qu’elle est allumée et sur le Wi-Fi.', {
+          'printer': printer.label,
+        }),
+      );
     } finally {
       await socket?.close();
     }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/staff/staff_repository.dart';
 import 'staff_session.dart';
+import '../../../core/i18n/i18n.dart';
 
 class PinLoginState {
   final StaffRow? selected;
@@ -53,7 +54,7 @@ class PinLoginViewModel extends Notifier<PinLoginState> {
     final staff = state.selected;
     if (staff == null || state.checking) return;
     if (state.pin.length < 4) {
-      state = state.copyWith(error: 'Le code fait 4 à 6 chiffres.');
+      state = state.copyWith(error: tr('Le code fait 4 à 6 chiffres.'));
       return;
     }
     state = state.copyWith(checking: true, clearError: true);
@@ -66,10 +67,17 @@ class PinLoginViewModel extends Notifier<PinLoginState> {
       case PinWrong(:final remaining):
         state = PinLoginState(
           selected: staff,
-          error: 'Code incorrect. Encore $remaining essai${remaining > 1 ? 's' : ''}.',
+          error:
+              remaining > 1
+                  ? tr('Code incorrect. Encore {n} essais.', {'n': remaining})
+                  : tr('Code incorrect. Encore 1 essai.'),
         );
       case PinLocked(:final until):
-        state = PinLoginState(selected: staff, lockedUntil: until, error: 'Trop d’essais. Réessayez dans 1 minute.');
+        state = PinLoginState(
+          selected: staff,
+          lockedUntil: until,
+          error: tr('Trop d’essais. Réessayez dans 1 minute.'),
+        );
     }
   }
 }

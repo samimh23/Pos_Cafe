@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'hub_client.dart';
 import 'lan_providers.dart';
+import '../i18n/i18n.dart';
 
 /// App bar chip — says plainly what this POS is connected to:
 /// main POS: "2 tablettes connectées"; secondary POS: "Reliée à T1" / "T1 injoignable".
@@ -20,7 +21,7 @@ class HubStatusChip extends ConsumerWidget {
       case PosMode.hub:
         final n = ref.watch(hubTabletsProvider).value ?? 0;
         return Tooltip(
-          message: 'Les caisses secondaires (tablettes des serveurs) se connectent à celle-ci par le Wi-Fi.',
+          message: tr('Les caisses secondaires (tablettes des serveurs) se connectent à celle-ci par le Wi-Fi.'),
           child: Chip(
             key: const Key('hub-chip'),
             avatar: const Icon(Icons.tablet_android_outlined, size: 18),
@@ -28,19 +29,22 @@ class HubStatusChip extends ConsumerWidget {
               compact
                   ? '$n'
                   : (n == 0
-                      ? 'Aucune tablette connectée'
-                      : '$n tablette${n > 1 ? 's' : ''} connectée${n > 1 ? 's' : ''}'),
+                      ? tr('Aucune tablette connectée')
+                      : (n > 1 ? tr('{n} tablettes connectées', {'n': n}) : tr('1 tablette connectée'))),
             ),
           ),
         );
       case PosMode.tablet:
         final link = ref.watch(hubLinkProvider).value ?? const HubLink(HubLinkState.connecting);
-        final hub = ref.watch(hubCodeProvider) ?? 'la caisse principale';
+        final hub = ref.watch(hubCodeProvider) ?? tr('la caisse principale');
         return Tooltip(
           message:
               link.connected
-                  ? 'Commandes envoyées à la caisse principale $hub (${link.address})'
-                  : (link.error ?? 'Connexion…'),
+                  ? tr('Commandes envoyées à la caisse principale {hub} ({address})', {
+                    'hub': hub,
+                    'address': link.address,
+                  })
+                  : (link.error ?? tr('Connexion…')),
           child: Chip(
             key: const Key('hub-link-chip'),
             avatar: Icon(
@@ -49,7 +53,9 @@ class HubStatusChip extends ConsumerWidget {
               color: link.connected ? Colors.green : Colors.red,
             ),
             label: Text(
-              compact ? (link.connected ? hub : '$hub ✗') : (link.connected ? 'Reliée à $hub' : '$hub injoignable'),
+              compact
+                  ? (link.connected ? hub : '$hub ✗')
+                  : (link.connected ? tr('Reliée à {hub}', {'hub': hub}) : tr('{hub} injoignable', {'hub': hub})),
             ),
           ),
         );
@@ -127,8 +133,10 @@ class HubLinkBanner extends ConsumerWidget {
             Expanded(
               child: Text(
                 link.state == HubLinkState.connecting
-                    ? 'Connexion à la caisse principale…'
-                    : '${link.error ?? 'Caisse principale injoignable.'} Les commandes ne peuvent pas être envoyées.',
+                    ? tr('Connexion à la caisse principale…')
+                    : tr('{error} Les commandes ne peuvent pas être envoyées.', {
+                      'error': link.error ?? tr('Caisse principale injoignable.'),
+                    }),
               ),
             ),
           ],

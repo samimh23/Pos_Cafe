@@ -67,7 +67,7 @@ void main() {
     await tester.tap(find.byKey(const Key('printers-save')));
     await io();
     await settle();
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await settle();
 
     // Table 2: 2 Express → "Envoyer au bar / cuisine (2)".

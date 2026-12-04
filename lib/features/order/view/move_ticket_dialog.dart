@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../floor/view_model/floor_view_model.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// Where the move goes. `table == null` = the counter.
 typedef MoveChoice = ({DiningTableRow? table});
@@ -25,14 +26,14 @@ class _MoveTicketDialog extends ConsumerWidget {
     final areaName = {for (final a in areas) a.id: a.name};
 
     return AlertDialog(
-      title: const Text('Changer de table'),
+      title: Text(tr('Changer de table')),
       content: SizedBox(
         width: 420,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (free.isEmpty) const Text('Aucune table libre.'),
+            if (free.isEmpty) Text(tr('Aucune table libre.')),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -51,14 +52,14 @@ class _MoveTicketDialog extends ConsumerWidget {
               OutlinedButton.icon(
                 key: const Key('move-to-counter'),
                 icon: const Icon(Icons.shopping_bag_outlined),
-                label: const Text('Au comptoir / à emporter'),
+                label: Text(tr('Au comptoir / à emporter')),
                 onPressed: () => Navigator.pop(context, (table: null)),
               ),
             ],
           ],
         ),
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler')))],
     );
   }
 }

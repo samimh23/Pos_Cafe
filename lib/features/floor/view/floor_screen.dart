@@ -8,6 +8,7 @@ import '../../../core/lan/lan_providers.dart';
 import '../../home/view/home_screen.dart' show PosAppBarActions;
 import '../../order/data/order_repository.dart';
 import '../view_model/floor_view_model.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// "Salle": every table, free or busy (amount left, how long it's been open). Works offline.
 class FloorScreen extends ConsumerWidget {
@@ -34,7 +35,7 @@ class FloorScreen extends ConsumerWidget {
     final sections =
         [
           for (final a in areas) (a.name, tables.where((t) => t.areaId == a.id).toList()),
-          if (orphans.isNotEmpty) ('Autres', orphans),
+          if (orphans.isNotEmpty) (tr('Autres'), orphans),
         ].where((s) => s.$2.isNotEmpty).toList();
 
     return DefaultTabController(
@@ -64,7 +65,9 @@ class FloorScreen extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '${byTable.length} table${byTable.length > 1 ? 's' : ''} occupée${byTable.length > 1 ? 's' : ''}',
+                      byTable.length > 1
+                          ? tr('{n} tables occupées', {'n': byTable.length})
+                          : tr('{n} table occupée', {'n': byTable.length}),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
@@ -73,7 +76,9 @@ class FloorScreen extends ConsumerWidget {
                     FilledButton.tonalIcon(
                       key: const Key('counter-tile'),
                       icon: const Icon(Icons.shopping_bag_outlined),
-                      label: Text(counter == null ? 'Comptoir / À emporter' : 'Comptoir · ${counter.remaining}'),
+                      label: Text(
+                        counter == null ? tr('Comptoir / À emporter') : '${tr('Comptoir')} · ${counter.remaining}',
+                      ),
                       onPressed: () => ref.read(ticketTargetProvider.notifier).open(const CounterTarget()),
                     ),
                 ],
@@ -82,7 +87,7 @@ class FloorScreen extends ConsumerWidget {
             Expanded(
               child:
                   sections.isEmpty
-                      ? const Center(child: Text('Aucune table.'))
+                      ? Center(child: Text(tr('Aucune table.')))
                       : TabBarView(
                         children: [
                           for (final (_, list) in sections)
@@ -152,10 +157,10 @@ class _TableTile extends ConsumerWidget {
                         margin: const EdgeInsets.only(top: 2),
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(color: scheme.tertiary, borderRadius: BorderRadius.circular(8)),
-                        child: Text('Addition', style: text.labelSmall?.copyWith(color: scheme.onTertiary)),
+                        child: Text(tr('Addition'), style: text.labelSmall?.copyWith(color: scheme.onTertiary)),
                       )
                     else
-                      Text(minutes < 1 ? 'à l’instant' : '$minutes min', style: text.bodySmall),
+                      Text(minutes < 1 ? tr('à l’instant') : tr('{n} min', {'n': minutes}), style: text.bodySmall),
                   ] else
                     Row(
                       mainAxisSize: MainAxisSize.min,

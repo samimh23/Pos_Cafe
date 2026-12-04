@@ -21,6 +21,7 @@ import 'approval_dialog.dart';
 import 'discount_dialog.dart';
 import 'move_ticket_dialog.dart';
 import 'payment_dialog.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// Right side of the POS: the current ticket (a table or the counter), totals and the pay button.
 class TicketPanel extends ConsumerWidget {
@@ -52,53 +53,53 @@ class TicketPanel extends ConsumerWidget {
               Expanded(
                 child: Text(
                   switch (target) {
-                    TableTarget(:final table) => 'Table ${table.name}',
-                    _ => 'Comptoir',
+                    TableTarget(:final table) => tr('Table {table}', {'table': table.name}),
+                    _ => tr('Comptoir'),
                   },
                   key: const Key('ticket-title'),
                   style: text.titleLarge,
                 ),
               ),
               if (billRequested)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(right: 4),
                   child: Chip(
                     key: Key('ticket-bill-requested'),
                     avatar: Icon(Icons.receipt_long, size: 16),
-                    label: Text('Addition demandée'),
+                    label: Text(tr('Addition demandée')),
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
               if (ticket.unpaidLines.isNotEmpty && ticket.order != null)
                 IconButton(
                   key: const Key('ticket-reward'),
-                  tooltip: 'Récompense fidélité (code client)',
+                  tooltip: tr('Récompense fidélité (code client)'),
                   icon: const Icon(Icons.card_giftcard),
                   onPressed: () => _reward(context, ref, ticket.order!.id),
                 ),
               if (ticket.unpaidLines.isNotEmpty)
                 IconButton(
                   key: const Key('ticket-discount'),
-                  tooltip: 'Remise sur le ticket',
+                  tooltip: tr('Remise sur le ticket'),
                   icon: const Icon(Icons.percent),
-                  onPressed: () => _discount(context, ref, vm, what: 'tout le ticket', lines: ticket.unpaidLines),
+                  onPressed: () => _discount(context, ref, vm, what: tr('tout le ticket'), lines: ticket.unpaidLines),
                 ),
               if (canPay && canPrint && ticket.order != null && !ticket.isEmpty)
                 IconButton(
                   key: const Key('print-bill'),
-                  tooltip: 'Imprimer l’addition',
+                  tooltip: tr('Imprimer l’addition'),
                   icon: const Icon(Icons.receipt_long),
                   onPressed:
                       () => _print(
                         context,
                         () => ref.read(printActionsProvider).printBill(ticket.order!.id),
-                        'Addition imprimée ✓',
+                        tr('Addition imprimée ✓'),
                       ),
                 ),
               if (hasTables && ticket.order != null)
                 IconButton(
                   key: const Key('move-ticket'),
-                  tooltip: 'Changer de table',
+                  tooltip: tr('Changer de table'),
                   icon: const Icon(Icons.swap_horiz),
                   onPressed: () => _move(context, vm),
                 ),
@@ -106,7 +107,7 @@ class TicketPanel extends ConsumerWidget {
                 TextButton.icon(
                   key: const Key('cancel-order'),
                   icon: const Icon(Icons.delete_outline),
-                  label: const Text('Annuler'),
+                  label: Text(tr('Annuler')),
                   onPressed: () => _confirmCancel(context, ref, vm, ticket),
                 ),
             ],
@@ -116,7 +117,7 @@ class TicketPanel extends ConsumerWidget {
         Expanded(
           child:
               ticket.isEmpty
-                  ? const Center(child: Text('Touchez un produit pour commencer'))
+                  ? Center(child: Text(tr('Touchez un produit pour commencer')))
                   : ListView.separated(
                     itemCount: ticket.lines.length,
                     separatorBuilder: (_, __) => const Divider(height: 1),
@@ -133,7 +134,7 @@ class TicketPanel extends ConsumerWidget {
                                   Icons.check_circle,
                                   size: 18,
                                   color: Colors.green.shade600,
-                                  semanticLabel: 'Envoyé',
+                                  semanticLabel: tr('Envoyé'),
                                 )
                                 : null,
                         title: Text(l.name, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -152,10 +153,10 @@ class TicketPanel extends ConsumerWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (paid)
-                              const Chip(label: Text('Payé'), visualDensity: VisualDensity.compact)
+                              Chip(label: Text(tr('Payé')), visualDensity: VisualDensity.compact)
                             else ...[
                               IconButton(
-                                tooltip: 'Moins',
+                                tooltip: tr('Moins'),
                                 icon: const Icon(Icons.remove_circle_outline),
                                 onPressed:
                                     () =>
@@ -165,7 +166,7 @@ class TicketPanel extends ConsumerWidget {
                               ),
                               Text('${l.qty}', style: text.titleMedium),
                               IconButton(
-                                tooltip: 'Plus',
+                                tooltip: tr('Plus'),
                                 icon: const Icon(Icons.add_circle_outline),
                                 onPressed: () => _guard(context, () => vm.increment(l)),
                               ),
@@ -192,7 +193,7 @@ class TicketPanel extends ConsumerWidget {
               if (!ticket.totals.discount.isZero)
                 Row(
                   children: [
-                    const Expanded(child: Text('Remises & offerts')),
+                    Expanded(child: Text(tr('Remises & offerts'))),
                     Text('−${ticket.totals.discount}', key: const Key('ticket-discounts')),
                   ],
                 ),
@@ -215,7 +216,7 @@ class TicketPanel extends ConsumerWidget {
               if (partlyPaid) ...[
                 Row(
                   children: [
-                    const Expanded(child: Text('Déjà payé')),
+                    Expanded(child: Text(tr('Déjà payé'))),
                     Text(ticket.paid.toString(), key: const Key('ticket-paid')),
                   ],
                 ),
@@ -234,7 +235,7 @@ class TicketPanel extends ConsumerWidget {
                   child: OutlinedButton.icon(
                     key: const Key('send-order'),
                     icon: const Icon(Icons.send),
-                    label: Text('Envoyer au bar / cuisine ($unsent)'),
+                    label: Text(tr('Envoyer au bar / cuisine ({n})', {'n': unsent})),
                     onPressed: () => _send(context, ref, ticket.order!.id),
                   ),
                 ),
@@ -250,10 +251,10 @@ class TicketPanel extends ConsumerWidget {
                           icon: const Icon(Icons.payments_outlined),
                           label: Text(
                             ticket.isEmpty
-                                ? 'Encaisser'
+                                ? tr('Encaisser')
                                 : ticket.remaining.isZero
-                                ? 'Clôturer (tout est offert)'
-                                : 'Encaisser ${ticket.remaining}',
+                                ? tr('Clôturer (tout est offert)')
+                                : tr('Encaisser {amount}', {'amount': ticket.remaining}),
                           ),
                           onPressed: ticket.isEmpty || busy ? null : () => _pay(context, ref, vm, ticket),
                         )
@@ -261,7 +262,7 @@ class TicketPanel extends ConsumerWidget {
                         : FilledButton.tonalIcon(
                           key: const Key('request-bill'),
                           icon: const Icon(Icons.receipt_long),
-                          label: Text(billRequested ? 'Addition demandée ✓' : 'Demander l’addition'),
+                          label: Text(billRequested ? tr('Addition demandée ✓') : tr('Demander l’addition')),
                           onPressed: ticket.isEmpty || billRequested ? null : () => _guard(context, vm.requestBill),
                         ),
               ),
@@ -311,20 +312,20 @@ class TicketPanel extends ConsumerWidget {
                 ListTile(
                   key: const Key('line-offer'),
                   leading: const Icon(Icons.card_giftcard),
-                  title: const Text('Offrir'),
+                  title: Text(tr('Offrir')),
                   onTap: () => Navigator.pop(c, 'offer'),
                 ),
                 ListTile(
                   key: const Key('line-discount'),
                   leading: const Icon(Icons.percent),
-                  title: const Text('Remise…'),
+                  title: Text(tr('Remise…')),
                   onTap: () => Navigator.pop(c, 'discount'),
                 ),
                 if (l.discountType != null)
                   ListTile(
                     key: const Key('line-undiscount'),
                     leading: const Icon(Icons.undo),
-                    title: const Text('Retirer la remise'),
+                    title: Text(tr('Retirer la remise')),
                     onTap: () => Navigator.pop(c, 'remove'),
                   ),
               ],
@@ -335,7 +336,11 @@ class TicketPanel extends ConsumerWidget {
     switch (choice) {
       case 'offer':
         // "Offrir" = free, reason "Geste commercial"; still needs a manager.
-        final approver = await askManagerApproval(context, ref, what: 'Offert : ${l.qty} × ${l.name}');
+        final approver = await askManagerApproval(
+          context,
+          ref,
+          what: tr('Offert : {item}', {'item': '${l.qty} × ${l.name}'}),
+        );
         if (approver == null || !context.mounted) return;
         await _guard(
           context,
@@ -404,13 +409,13 @@ class TicketPanel extends ConsumerWidget {
     final canPrint = ref.read(canPrintProvider);
     try {
       final r = await vm.pay(request);
-      final how = request.method == 'card' ? 'par carte' : 'Rendu ${r.change}';
+      final how = request.method == 'card' ? tr('par carte') : tr('Rendu {amount}', {'amount': r.change});
       // Customer receipt: printed automatically when set so (⋮ → Imprimantes), else on demand.
       var printNote = '';
       if (r.closed && orderId != null && canPrint && settings.autoReceipt) {
         try {
           await printer.printReceipt(orderId);
-          printNote = ' · ticket imprimé';
+          printNote = tr(' · ticket imprimé');
         } on PrintException catch (e) {
           printNote = ' · ${e.message}';
         } on OrderException catch (e) {
@@ -419,7 +424,10 @@ class TicketPanel extends ConsumerWidget {
       }
       // No printed receipt: the loyalty QR can be shown on screen instead.
       final loyaltyUrl =
-          r.closed && orderId != null && printNote != ' · ticket imprimé' && ref.read(posModeProvider) != PosMode.tablet
+          r.closed &&
+                  orderId != null &&
+                  printNote != tr(' · ticket imprimé') &&
+                  ref.read(posModeProvider) != PosMode.tablet
               ? await ref.read(printServiceProvider).loyaltyUrl(orderId)
               : null;
       if (!context.mounted) return;
@@ -427,19 +435,23 @@ class TicketPanel extends ConsumerWidget {
         SnackBar(
           content: Text(
             r.closed
-                ? 'Payé ✅  Ticket ${r.receiptNumber} · $how$printNote'
-                : 'Reçu ${r.amount} · $how · Reste ${r.remaining}',
+                ? tr('Payé ✅  Ticket {number} · {how}{note}', {
+                  'number': r.receiptNumber,
+                  'how': how,
+                  'note': printNote,
+                })
+                : tr('Reçu {amount} · {how} · Reste {left}', {'amount': r.amount, 'how': how, 'left': r.remaining}),
           ),
           duration: const Duration(seconds: 6),
           action:
               loyaltyUrl != null && !canPrint
                   ? SnackBarAction(
-                    label: 'QR fidélité',
+                    label: tr('QR fidélité'),
                     onPressed: () => showLoyaltyQr(context, url: loyaltyUrl, receiptNumber: r.receiptNumber ?? ''),
                   )
                   : r.closed && orderId != null && canPrint
                   ? SnackBarAction(
-                    label: printNote == ' · ticket imprimé' ? 'Réimprimer' : 'Imprimer le ticket',
+                    label: printNote == tr(' · ticket imprimé') ? tr('Réimprimer') : tr('Imprimer le ticket'),
                     onPressed: () => printer.printReceipt(orderId).catchError((_) {}),
                   )
                   : null,
@@ -470,7 +482,11 @@ class TicketPanel extends ConsumerWidget {
 
   /// "−" on an item already sent: reason + manager, then the bar/kitchen gets an ANNULÉ slip.
   Future<void> _cancelSent(BuildContext context, WidgetRef ref, OrderViewModel vm, OrderLineRow l) async {
-    final approval = await askCancelApproval(context, ref, what: 'Annuler 1 × ${l.name} (déjà envoyé)');
+    final approval = await askCancelApproval(
+      context,
+      ref,
+      what: tr('Annuler 1 × {product} (déjà envoyé)', {'product': l.name}),
+    );
     if (approval == null || !context.mounted) return;
     final orderId = ref.read(ticketProvider).order?.id;
     final ok = await _guard(context, () => vm.decrement(l, approval: approval));
@@ -478,7 +494,7 @@ class TicketPanel extends ConsumerWidget {
       await _print(
         context,
         () => ref.read(printActionsProvider).printCancellation(orderId, items: [(l.id, 1)], reason: approval.reason),
-        'Annulation envoyée en préparation ✓',
+        tr('Annulation envoyée en préparation ✓'),
       );
     }
   }
@@ -490,7 +506,11 @@ class TicketPanel extends ConsumerWidget {
         if (l.sentAt != null) l,
     ];
     if (sent.isNotEmpty) {
-      final approval = await askCancelApproval(context, ref, what: 'Annuler le ticket (déjà envoyé en préparation)');
+      final approval = await askCancelApproval(
+        context,
+        ref,
+        what: tr('Annuler le ticket (déjà envoyé en préparation)'),
+      );
       if (approval == null || !context.mounted) return;
       final orderId = ticket.order!.id;
       final ok = await _guard(context, () => vm.cancelOrder(approval: approval));
@@ -500,7 +520,7 @@ class TicketPanel extends ConsumerWidget {
           () => ref
               .read(printActionsProvider)
               .printCancellation(orderId, items: [for (final l in sent) (l.id, l.qty)], reason: approval.reason),
-          'Annulation envoyée en préparation ✓',
+          tr('Annulation envoyée en préparation ✓'),
         );
       }
       return;
@@ -509,11 +529,11 @@ class TicketPanel extends ConsumerWidget {
       context: context,
       builder:
           (c) => AlertDialog(
-            title: const Text('Annuler la commande ?'),
-            content: const Text('Tous les articles du ticket seront retirés.'),
+            title: Text(tr('Annuler la commande ?')),
+            content: Text(tr('Tous les articles du ticket seront retirés.')),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Non')),
-              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Oui, annuler')),
+              TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Non'))),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Oui, annuler'))),
             ],
           ),
     );

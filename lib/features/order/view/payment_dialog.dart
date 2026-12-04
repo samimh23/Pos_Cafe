@@ -5,6 +5,7 @@ import '../../../core/menu/modifiers.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/order_totals.dart';
 import '../data/order_repository.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// "Encaisser": all, an equal share, or chosen items — in cash or by card.
 /// Returns what to pay, or null if cancelled.
@@ -71,7 +72,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
     final text = Theme.of(context).textTheme;
 
     return AlertDialog(
-      title: Text('Encaisser — reste ${widget.remaining}'),
+      title: Text(tr('Encaisser — reste {amount}', {'amount': widget.remaining})),
       content: SizedBox(
         width: 440,
         child: SingleChildScrollView(
@@ -80,10 +81,10 @@ class _PaymentDialogState extends State<_PaymentDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SegmentedButton<_Split>(
-                segments: const [
-                  ButtonSegment(value: _Split.all, label: Text('Tout', key: Key('pay-mode-all'))),
-                  ButtonSegment(value: _Split.share, label: Text('Partager', key: Key('pay-mode-share'))),
-                  ButtonSegment(value: _Split.items, label: Text('Par articles', key: Key('pay-mode-items'))),
+                segments: [
+                  ButtonSegment(value: _Split.all, label: Text(tr('Tout'), key: Key('pay-mode-all'))),
+                  ButtonSegment(value: _Split.share, label: Text(tr('Partager'), key: Key('pay-mode-share'))),
+                  ButtonSegment(value: _Split.items, label: Text(tr('Par articles'), key: Key('pay-mode-items'))),
                 ],
                 selected: {_split},
                 onSelectionChanged:
@@ -102,7 +103,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                       icon: const Icon(Icons.remove_circle_outline),
                       onPressed: _parts > 2 ? () => setState(() => _parts--) : null,
                     ),
-                    Text('En $_parts parts', key: const Key('share-parts'), style: text.titleMedium),
+                    Text(tr('En {n} parts', {'n': _parts}), key: const Key('share-parts'), style: text.titleMedium),
                     IconButton(
                       key: const Key('share-plus'),
                       icon: const Icon(Icons.add_circle_outline),
@@ -130,24 +131,28 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                   ),
                 ),
               const SizedBox(height: 8),
-              Text('À payer maintenant : $amount', key: const Key('pay-amount'), style: text.titleLarge),
+              Text(
+                tr('À payer maintenant : {amount}', {'amount': amount}),
+                key: const Key('pay-amount'),
+                style: text.titleLarge,
+              ),
               if (tooMuch)
                 Text(
-                  'Plus que le reste à payer (${widget.remaining}).',
+                  tr('Plus que le reste à payer ({amount}).', {'amount': widget.remaining}),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               const SizedBox(height: 12),
               SegmentedButton<bool>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: false,
                     icon: Icon(Icons.payments_outlined),
-                    label: Text('Espèces', key: Key('pay-method-cash')),
+                    label: Text(tr('Espèces'), key: Key('pay-method-cash')),
                   ),
                   ButtonSegment(
                     value: true,
                     icon: Icon(Icons.credit_card),
-                    label: Text('Carte', key: Key('pay-method-card')),
+                    label: Text(tr('Carte'), key: Key('pay-method-card')),
                   ),
                 ],
                 selected: {_card},
@@ -155,7 +160,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
               ),
               const SizedBox(height: 12),
               if (_card)
-                const Text('Faites payer le client sur le terminal (TPE), puis validez quand c’est accepté.')
+                Text(tr('Faites payer le client sur le terminal (TPE), puis validez quand c’est accepté.'))
               else ...[
                 Wrap(
                   spacing: 8,
@@ -163,7 +168,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                   children: [
                     ActionChip(
                       key: const Key('cash-exact'),
-                      label: const Text('Montant exact'),
+                      label: Text(tr('Montant exact')),
                       onPressed: () => _setTendered(null),
                     ),
                     for (final n in _notes)
@@ -174,14 +179,16 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                 TextField(
                   key: const Key('cash-input'),
                   controller: _input,
-                  decoration: const InputDecoration(labelText: 'Montant reçu (DT)', border: OutlineInputBorder()),
+                  decoration: InputDecoration(labelText: tr('Montant reçu (DT)'), border: OutlineInputBorder()),
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   onChanged:
                       (v) => setState(() => _tendered = v.trim().isEmpty ? null : (Money.tryParse(v) ?? Money.zero)),
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  change.isNegative ? 'Manque : ${-change}' : 'Rendu : $change',
+                  change.isNegative
+                      ? tr('Manque : {amount}', {'amount': -change})
+                      : tr('Rendu : {amount}', {'amount': change}),
                   key: const Key('cash-change'),
                   style: text.headlineSmall?.copyWith(color: change.isNegative ? Colors.red : Colors.green.shade700),
                 ),
@@ -191,11 +198,11 @@ class _PaymentDialogState extends State<_PaymentDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler'))),
         FilledButton(
           key: const Key('cash-confirm'),
           onPressed: ok ? () => Navigator.pop(context, _request(amount, tendered)) : null,
-          child: Text(_card ? 'Payé par carte' : 'Valider'),
+          child: Text(_card ? tr('Payé par carte') : tr('Valider')),
         ),
       ],
     );

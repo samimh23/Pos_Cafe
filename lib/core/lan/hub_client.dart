@@ -13,6 +13,7 @@ import '../menu/modifiers.dart';
 import '../money/money.dart';
 import 'lan_auth.dart';
 import 'lan_info.dart';
+import '../i18n/i18n.dart';
 
 enum HubLinkState { connecting, connected, unreachable }
 
@@ -102,7 +103,7 @@ class HubClient {
       final info = await _lanInfo();
       final hub = info?.hub;
       if (info == null || hub == null) {
-        _set(const HubLink(HubLinkState.unreachable, error: 'Aucune caisse principale dans ce café.'));
+        _set(HubLink(HubLinkState.unreachable, error: tr('Aucune caisse principale dans ce café.')));
       } else {
         final port = hub.port ?? HubProtocol.port;
         final candidates = {for (final a in hub.addresses) '$a:$port', ...extraAddresses};
@@ -119,8 +120,8 @@ class HubClient {
               HubLinkState.unreachable,
               error:
                   candidates.isEmpty
-                      ? 'La caisse principale n’a pas encore donné son adresse.'
-                      : 'Caisse principale injoignable. Vérifiez qu’elle est allumée et sur le même Wi-Fi.',
+                      ? tr('La caisse principale n’a pas encore donné son adresse.')
+                      : tr('Caisse principale injoignable. Vérifiez qu’elle est allumée et sur le même Wi-Fi.'),
             ),
           );
         }
@@ -196,7 +197,7 @@ class HubClient {
     final address = _link.address;
     final info = await _lanInfo();
     if (!_link.connected || address == null || info == null) {
-      throw const OrderException('Caisse principale injoignable : la commande n’a pas été envoyée.');
+      throw OrderException(tr('Caisse principale injoignable : la commande n’a pas été envoyée.'));
     }
     final ts = DateTime.now().millisecondsSinceEpoch;
     final cipher = LanCipher(info.lanKey);
@@ -228,12 +229,15 @@ class HubClient {
                     : text,
               )
               as Map<String, dynamic>;
-      if (json['ok'] != true) throw OrderException((json['error'] as String?) ?? 'Refusé par la caisse principale.');
+      // The main POS answers in French: shown in this tablet's language.
+      if (json['ok'] != true) {
+        throw OrderException(tr((json['error'] as String?) ?? 'Refusé par la caisse principale.'));
+      }
       return json;
     } on OrderException {
       rethrow;
     } catch (_) {
-      throw const OrderException('Caisse principale injoignable : la commande n’a pas été envoyée.');
+      throw OrderException(tr('Caisse principale injoignable : la commande n’a pas été envoyée.'));
     } finally {
       client.close(force: true);
     }

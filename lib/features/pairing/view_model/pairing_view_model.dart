@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/pos_api.dart';
 import '../../../core/backup/backup_service.dart';
 import '../../../core/providers.dart';
+import '../../../core/i18n/i18n.dart';
 
 class PairingState {
   final bool submitting;
@@ -20,7 +21,7 @@ class PairingViewModel extends Notifier<PairingState> {
 
   Future<void> pair({required String code, required String name}) async {
     if (code.trim().isEmpty || name.trim().isEmpty) {
-      state = const PairingState(error: 'Entrez le code et un nom pour cette caisse.');
+      state = PairingState(error: tr('Entrez le code et un nom pour cette caisse.'));
       return;
     }
     state = const PairingState(submitting: true);
@@ -43,26 +44,30 @@ class PairingViewModel extends Notifier<PairingState> {
     state = const PairingState(submitting: true);
     try {
       final info = await ref.read(backupServiceProvider).restore(backup.file);
-      final from = info.deviceCode == null ? 'la sauvegarde' : 'la sauvegarde de ${info.deviceCode} · ${info.deviceName}';
+      final from =
+          info.deviceCode == null
+              ? tr('la sauvegarde')
+              : tr('la sauvegarde de {device}', {'device': '${info.deviceCode} · ${info.deviceName}'});
       if (ref.mounted) {
         state = PairingState(
-          restored:
-              'Données de $from restaurées (${info.orders} ticket(s), ${info.pendingEvents} opération(s) à envoyer). '
-              'Entrez maintenant le code « Remplacer » donné dans l’espace gestion → Caisses.',
+          restored: tr(
+            'Données de {from} restaurées ({orders} ticket(s), {pending} opération(s) à envoyer). Entrez maintenant le code « Remplacer » donné dans l’espace gestion → Caisses.',
+            {'from': from, 'orders': info.orders, 'pending': info.pendingEvents},
+          ),
         );
       }
     } on BackupException catch (e) {
       if (ref.mounted) state = PairingState(error: e.message);
     } catch (e) {
-      if (ref.mounted) state = PairingState(error: 'Impossible de lire cette sauvegarde ($e).');
+      if (ref.mounted) state = PairingState(error: tr('Impossible de lire cette sauvegarde ({error}).', {'error': e}));
     }
   }
 
   static String messageFor(ApiException e) => switch (e.code) {
-    'PAIRING_CODE_INVALID' => 'Code invalide, déjà utilisé ou expiré. Demandez un nouveau code.',
-    'VALIDATION_ERROR' => 'Le code ou le nom n\'est pas valide.',
-    'NETWORK' => 'Serveur injoignable. Vérifiez la connexion internet.',
-    _ => 'Erreur: ${e.message}',
+    'PAIRING_CODE_INVALID' => tr('Code invalide, déjà utilisé ou expiré. Demandez un nouveau code.'),
+    'VALIDATION_ERROR' => tr('Le code ou le nom n\'est pas valide.'),
+    'NETWORK' => tr('Serveur injoignable. Vérifiez la connexion internet.'),
+    _ => tr('Erreur : {error}', {'error': e.message}),
   };
 }
 

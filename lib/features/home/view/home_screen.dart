@@ -22,6 +22,7 @@ import '../../order/view/ticket_panel.dart';
 import '../../order/view_model/order_view_model.dart';
 import '../../staff_login/view_model/staff_session.dart';
 import '../view_model/home_view_model.dart';
+import '../../../core/i18n/i18n.dart';
 
 Color _hex(String? hex) =>
     hex == null || hex.length != 7 ? Colors.blueGrey : Color(int.parse('FF${hex.substring(1)}', radix: 16));
@@ -42,7 +43,7 @@ class HomeScreen extends ConsumerWidget {
             hasTables
                 ? IconButton(
                   key: const Key('back-to-floor'),
-                  tooltip: 'Tables',
+                  tooltip: tr('Tables'),
                   icon: const Icon(Icons.table_restaurant_outlined),
                   onPressed: () => ref.read(ticketTargetProvider.notifier).backToFloor(),
                 )
@@ -94,7 +95,7 @@ class PosAppBarActions extends ConsumerWidget {
         _SyncStatusChip(compact: compact),
         PopupMenuButton<String>(
           key: const Key('pos-menu'),
-          tooltip: 'Menu',
+          tooltip: tr('Menu'),
           onSelected:
               (v) => switch (v) {
                 'tickets' => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TicketsScreen())),
@@ -103,18 +104,26 @@ class PosAppBarActions extends ConsumerWidget {
                 ).push(MaterialPageRoute<void>(builder: (_) => const PrintersScreen())),
                 'event' => vm.recordTestEvent(),
                 'forget' => vm.forgetDevice(),
+                'language' => ref
+                    .read(languageProvider.notifier)
+                    .set(I18n.current == AppLanguage.fr ? AppLanguage.ar : AppLanguage.fr),
                 _ => null,
               },
           itemBuilder:
               (_) => [
                 // Tablets print on the main POS's printers: nothing to set there.
-                if (ref.read(posModeProvider) != PosMode.tablet) ...const [
-                  PopupMenuItem(value: 'tickets', child: Text('Tickets du jour')),
-                  PopupMenuItem(value: 'printers', child: Text('Imprimantes')),
+                if (ref.read(posModeProvider) != PosMode.tablet) ...[
+                  PopupMenuItem(value: 'tickets', child: Text(tr('Tickets du jour'))),
+                  PopupMenuItem(value: 'printers', child: Text(tr('Imprimantes'))),
                 ],
-                if (kDebugMode) ...const [
-                  PopupMenuItem(value: 'event', child: Text('Créer un événement test')),
-                  PopupMenuItem(value: 'forget', child: Text('Dissocier cette caisse')),
+                PopupMenuItem(
+                  key: const Key('menu-language'),
+                  value: 'language',
+                  child: Text(I18n.current == AppLanguage.fr ? 'العربية' : 'Français'),
+                ),
+                if (kDebugMode) ...[
+                  PopupMenuItem(value: 'event', child: Text(tr('Créer un événement test'))),
+                  PopupMenuItem(value: 'forget', child: Text(tr('Dissocier cette caisse'))),
                 ],
               ],
         ),
@@ -133,7 +142,7 @@ class _StaffChip extends ConsumerWidget {
     final staff = ref.watch(staffSessionProvider);
     if (staff == null) return const SizedBox.shrink();
     return Tooltip(
-      message: 'Changer d’utilisateur',
+      message: tr('Changer d’utilisateur'),
       child: ActionChip(
         key: const Key('staff-chip'),
         avatar: const Icon(Icons.person_outline, size: 18),
@@ -154,16 +163,19 @@ class _SyncStatusChip extends ConsumerWidget {
     final pending = ref.watch(pendingEventsProvider).value ?? 0;
 
     final (icon, color, label) = switch (status) {
-      SyncStatus(syncing: true) => (Icons.sync, Colors.blue, 'Synchronisation…'),
+      SyncStatus(syncing: true) => (Icons.sync, Colors.blue, tr('Synchronisation…')),
       SyncStatus(lastError: final String err) => (Icons.error_outline, Colors.red, err),
-      SyncStatus(connection: Connection.offline) => (Icons.cloud_off, Colors.orange, 'Hors ligne'),
-      SyncStatus(connection: Connection.online) => (Icons.cloud_done, Colors.green, 'En ligne'),
+      SyncStatus(connection: Connection.offline) => (Icons.cloud_off, Colors.orange, tr('Hors ligne')),
+      SyncStatus(connection: Connection.online) => (Icons.cloud_done, Colors.green, tr('En ligne')),
       _ => (Icons.cloud_queue, Colors.grey, '…'),
     };
 
-    final full = pending > 0 ? '$label · $pending en attente' : label;
+    final full = pending > 0 ? tr('{label} · {n} en attente', {'label': label, 'n': pending}) : label;
     return Tooltip(
-      message: compact ? '$full — appuyer pour synchroniser' : 'Appuyer pour synchroniser maintenant',
+      message:
+          compact
+              ? tr('{status} — appuyer pour synchroniser', {'status': full})
+              : tr('Appuyer pour synchroniser maintenant'),
       child: ActionChip(
         key: const Key('sync-chip'),
         avatar: Icon(icon, color: color, size: 18),
@@ -185,9 +197,9 @@ class _CategoryList extends ConsumerWidget {
     final selected = ref.watch(homeViewModelProvider);
 
     if (categories.isEmpty) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.all(16),
-        child: Text('Menu vide. Il sera téléchargé à la prochaine synchronisation.'),
+        child: Text(tr('Menu vide. Il sera téléchargé à la prochaine synchronisation.')),
       );
     }
     return ListView(

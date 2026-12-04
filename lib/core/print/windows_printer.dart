@@ -6,6 +6,7 @@ import 'package:ffi/ffi.dart';
 import 'package:win32/win32.dart';
 
 import 'printers.dart';
+import '../i18n/i18n.dart';
 
 /// Printers installed in Windows. A USB receipt printer appears here once its
 /// driver is installed (the maker's driver, or "Generic / Text Only").
@@ -33,12 +34,14 @@ class WindowsPrinterTransport implements PrinterTransport {
   Future<void> send(PrinterConfig printer, Uint8List bytes) async {
     final name = printer.windowsName;
     if (!Platform.isWindows || name == null) {
-      throw const PrintException('Imprimante USB : seulement sur une caisse Windows.');
+      throw PrintException(tr('Imprimante USB : seulement sur une caisse Windows.'));
     }
     using((arena) {
       final handle = arena<IntPtr>();
       if (OpenPrinter(name.toNativeUtf16(allocator: arena), handle, nullptr) == 0) {
-        throw PrintException('Imprimante « $name » introuvable sur ce PC. Vérifiez le câble USB et le pilote.');
+        throw PrintException(
+          tr('Imprimante « {name} » introuvable sur ce PC. Vérifiez le câble USB et le pilote.', {'name': name}),
+        );
       }
       final h = handle.value;
       try {
@@ -48,7 +51,9 @@ class WindowsPrinterTransport implements PrinterTransport {
               ..ref.pOutputFile = nullptr
               ..ref.pDatatype = 'RAW'.toNativeUtf16(allocator: arena);
         if (StartDocPrinter(h, 1, doc) == 0) {
-          throw PrintException('« $name » refuse l’impression (pilote ou file d’attente Windows).');
+          throw PrintException(
+            tr('« {name} » refuse l’impression (pilote ou file d’attente Windows).', {'name': name}),
+          );
         }
         try {
           StartPagePrinter(h);
@@ -58,7 +63,7 @@ class WindowsPrinterTransport implements PrinterTransport {
           final ok = WritePrinter(h, data, bytes.length, written);
           EndPagePrinter(h);
           if (ok == 0 || written.value != bytes.length) {
-            throw PrintException('Impression incomplète sur « $name ».');
+            throw PrintException(tr('Impression incomplète sur « {name} ».', {'name': name}));
           }
         } finally {
           EndDocPrinter(h);

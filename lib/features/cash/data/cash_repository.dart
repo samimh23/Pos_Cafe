@@ -7,6 +7,7 @@ import '../../../core/sync/outbox_repository.dart';
 import '../../../core/sync/sync_event_types.dart';
 import '../../../core/money/order_totals.dart';
 import '../../order/data/order_repository.dart' show OrderException, amountsOf;
+import '../../../core/i18n/i18n.dart';
 
 /// A cash movement as shown on screen and on the closing report.
 class CashMovementView {
@@ -192,9 +193,9 @@ class CashRepository implements CashActions {
 
   @override
   Future<void> open(Money openingFloat) => _db.transaction(() async {
-    if (openingFloat.isNegative) throw const OrderException('Le fond de caisse ne peut pas être négatif.');
+    if (openingFloat.isNegative) throw OrderException(tr('Le fond de caisse ne peut pas être négatif.'));
     if (await _openQuery(drawerId).getSingleOrNull() != null) {
-      throw const OrderException('La caisse est déjà ouverte.');
+      throw OrderException(tr('La caisse est déjà ouverte.'));
     }
     final id = newId();
     await _db
@@ -218,13 +219,15 @@ class CashRepository implements CashActions {
 
   @override
   Future<void> move({required bool cashIn, required Money amount, required String reason}) => _db.transaction(() async {
-    await _requireCashRole('enregistrer une entrée ou une sortie d’argent');
+    await _requireCashRole(tr('enregistrer une entrée ou une sortie d’argent'));
     final session = await _requireOpen();
-    if (amount <= Money.zero) throw const OrderException('Le montant doit être positif.');
-    if (reason.trim().isEmpty) throw const OrderException('Indiquez le motif (ex. « Fournisseur pain »).');
+    if (amount <= Money.zero) throw OrderException(tr('Le montant doit être positif.'));
+    if (reason.trim().isEmpty) throw OrderException(tr('Indiquez le motif (ex. « Fournisseur pain »).'));
     if (!cashIn) {
       final available = (await _summaryOf(session)).expectedCash;
-      if (amount > available) throw OrderException('Pas assez d’espèces dans la caisse ($available).');
+      if (amount > available) {
+        throw OrderException(tr('Pas assez d’espèces dans la caisse ({amount}).', {'amount': available}));
+      }
     }
     final id = newId();
     await _db
@@ -256,14 +259,15 @@ class CashRepository implements CashActions {
 
   @override
   Future<CashClosing> close({required Money counted, String? note}) => _db.transaction(() async {
-    await _requireCashRole('clôturer la caisse');
+    await _requireCashRole(tr('clôturer la caisse'));
     final session = await _requireOpen();
-    if (counted.isNegative) throw const OrderException('Le montant compté ne peut pas être négatif.');
+    if (counted.isNegative) throw OrderException(tr('Le montant compté ne peut pas être négatif.'));
     final s = await _summaryOf(session);
     if (checkOpenTickets && s.openTickets > 0) {
       throw OrderException(
-        'Encore ${s.openTickets} ticket${s.openTickets > 1 ? 's' : ''} ouvert${s.openTickets > 1 ? 's' : ''} : '
-        'encaissez-les ou annulez-les avant de clôturer.',
+        s.openTickets > 1
+            ? tr('Encore {n} tickets ouverts : encaissez-les ou annulez-les avant de clôturer.', {'n': s.openTickets})
+            : tr('Encore 1 ticket ouvert : encaissez-le ou annulez-le avant de clôturer.'),
       );
     }
     final now = _now();
@@ -314,7 +318,7 @@ class CashRepository implements CashActions {
 
   Future<CashSessionRow> _requireOpen() async {
     final s = await _openQuery(drawerId).getSingleOrNull();
-    if (s == null) throw const OrderException('La caisse n’est pas ouverte.');
+    if (s == null) throw OrderException(tr('La caisse n’est pas ouverte.'));
     return s;
   }
 
@@ -323,7 +327,7 @@ class CashRepository implements CashActions {
     final staff =
         id == null ? null : await (_db.select(_db.staffMembers)..where((s) => s.id.equals(id))).getSingleOrNull();
     if (staff == null || !cashRoles.contains(staff.role)) {
-      throw OrderException('Seul un gérant ou un caissier peut $what.');
+      throw OrderException(tr('Seul un gérant ou un caissier peut {action}.', {'action': what}));
     }
   }
 

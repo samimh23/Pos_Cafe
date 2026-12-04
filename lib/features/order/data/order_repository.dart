@@ -12,6 +12,7 @@ import '../../../core/sync/outbox_repository.dart';
 import '../../../core/sync/sync_event_types.dart';
 import '../../loyalty/loyalty_reward.dart';
 import 'discounts.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// What the cashier asks for when paying (all or part of a ticket).
 class PaymentRequest {
@@ -360,7 +361,7 @@ class OrderRepository implements OrderActions {
   Future<void> cancelOrder(String orderId, {Approval? approval}) => _db.transaction(() async {
     final order = await _openOrder(orderId);
     if (!(await _paid(orderId)).isZero) {
-      throw const OrderException('Une partie est déjà payée : ce ticket ne peut plus être annulé.');
+      throw OrderException(tr('Une partie est déjà payée : ce ticket ne peut plus être annulé.'));
     }
     final sent =
         await (_db.select(_db.orderLines)
@@ -384,7 +385,11 @@ class OrderRepository implements OrderActions {
     final order = await _openOrder(orderId);
     if (order.tableId == to?.id) return;
     if (await _openOrderQuery(to?.id).getSingleOrNull() != null) {
-      throw OrderException(to == null ? 'Le comptoir a déjà un ticket en cours.' : 'La table ${to.name} est occupée.');
+      throw OrderException(
+        to == null
+            ? tr('Le comptoir a déjà un ticket en cours.')
+            : tr('La table {table} est occupée.', {'table': to.name}),
+      );
     }
     await (_db.update(_db.orders)..where((o) => o.id.equals(orderId))).write(
       OrdersCompanion(
@@ -409,14 +414,14 @@ class OrderRepository implements OrderActions {
   @override
   Future<void> discount(String orderId, DiscountRequest r) => _db.transaction(() async {
     await _openOrder(orderId);
-    if (!DiscountReasons.labels.containsKey(r.reason)) throw const OrderException('Choisissez le motif de la remise.');
+    if (!DiscountReasons.labels.containsKey(r.reason)) throw OrderException(tr('Choisissez le motif de la remise.'));
     final approver = await _manager(r.approvedBy);
     if (r.type == DiscountType.percent && (r.value < 1 || r.value > 10000)) {
-      throw const OrderException('Pourcentage invalide (entre 0,01 et 100 %).');
+      throw OrderException(tr('Pourcentage invalide (entre 0,01 et 100 %).'));
     }
-    if (r.type == DiscountType.amount && r.value < 1) throw const OrderException('Montant de remise invalide.');
+    if (r.type == DiscountType.amount && r.value < 1) throw OrderException(tr('Montant de remise invalide.'));
     if (r.type != DiscountType.free && r.type != DiscountType.percent && r.type != DiscountType.amount) {
-      throw const OrderException('Type de remise invalide.');
+      throw OrderException(tr('Type de remise invalide.'));
     }
 
     var lines =
@@ -425,10 +430,10 @@ class OrderRepository implements OrderActions {
     if (r.lineIds.isNotEmpty) {
       lines = lines.where((l) => r.lineIds.contains(l.id)).toList();
       if (lines.length != r.lineIds.toSet().length) {
-        throw const OrderException('Article introuvable, retiré ou déjà payé.');
+        throw OrderException(tr('Article introuvable, retiré ou déjà payé.'));
       }
     }
-    if (lines.isEmpty) throw const OrderException('Aucun article à remiser.');
+    if (lines.isEmpty) throw OrderException(tr('Aucun article à remiser.'));
     await _writeDiscount(orderId, lines, r.type, r.value, reason: r.reason, approver: approver);
   });
 
@@ -491,8 +496,8 @@ class OrderRepository implements OrderActions {
         final p = await (_db.select(_db.products)..where((p) => p.id.equals(reward.productId ?? ''))).getSingleOrNull();
         throw OrderException(
           p == null
-              ? 'Le produit de cette récompense n’est pas dans le menu de la caisse.'
-              : 'Ajoutez d’abord « ${p.name} » au ticket, puis réessayez.',
+              ? tr('Le produit de cette récompense n’est pas dans le menu de la caisse.')
+              : tr('Ajoutez d’abord « {product} » au ticket, puis réessayez.', {'product': p.name}),
         );
       }
       // One unit offered: a whole line when it is exactly one plain item, else its unit price.
@@ -503,12 +508,12 @@ class OrderRepository implements OrderActions {
         lineIds: [line.id],
         type: whole ? DiscountType.free : DiscountType.amount,
         value: whole ? 0 : line.unitPrice,
-        description: '1 × ${line.name} offert',
+        description: tr('1 × {product} offert', {'product': line.name}),
       );
     }
     final amount = reward.amount ?? 0;
-    if (amount <= 0) throw const OrderException('Récompense invalide.');
-    if (lines.isEmpty) throw const OrderException('Aucun article sans remise sur ce ticket.');
+    if (amount <= 0) throw OrderException(tr('Récompense invalide.'));
+    if (lines.isEmpty) throw OrderException(tr('Aucun article sans remise sur ce ticket.'));
     final gross = lines.fold(Money.zero, (s, l) => s + lineGross(amountsOf(l)));
     final shares = splitAmount(amount, {for (final l in lines) l.id: lineGross(amountsOf(l)).millimes});
     await _checkStillCoversPaid(
@@ -522,8 +527,11 @@ class OrderRepository implements OrderActions {
       value: amount,
       description:
           amount > gross.millimes
-              ? 'Remise de $gross (le ticket est plus petit que ${Money(amount)})'
-              : 'Remise de ${Money(amount)} sur le ticket',
+              ? tr('Remise de {amount} (le ticket est plus petit que {reward})', {
+                'amount': gross,
+                'reward': Money(amount),
+              })
+              : tr('Remise de {amount} sur le ticket', {'amount': Money(amount)}),
     );
   }
 
@@ -543,7 +551,7 @@ class OrderRepository implements OrderActions {
         await (_db.select(_db.orderLines)
           ..where((l) => l.orderId.equals(orderId) & l.id.isIn(lineIds) & l.discountType.isNotNull())).get();
     if (lines.isEmpty) return;
-    if (lines.any((l) => l.paymentId != null)) throw const OrderException('Cet article est déjà payé.');
+    if (lines.any((l) => l.paymentId != null)) throw OrderException(tr('Cet article est déjà payé.'));
     await (_db.update(_db.orderLines)..where((l) => l.id.isIn([for (final l in lines) l.id]))).write(
       const OrderLinesCompanion(
         discountType: Value(null),
@@ -581,12 +589,12 @@ class OrderRepository implements OrderActions {
     Future<StaffRow?> staff(String? id) async =>
         id == null ? null : (_db.select(_db.staffMembers)..where((s) => s.id.equals(id))).getSingleOrNull();
     if (approvedBy != null) {
-      if ((await staff(approvedBy))?.role != 'manager') throw const OrderException('Seul un gérant peut valider.');
+      if ((await staff(approvedBy))?.role != 'manager') throw OrderException(tr('Seul un gérant peut valider.'));
       return approvedBy;
     }
     final me = await staff(_staffId());
     if (me?.role == 'manager') return me!.id;
-    throw const OrderException('Validation d’un gérant requise.');
+    throw OrderException(tr('Validation d’un gérant requise.'));
   }
 
   // ── Refunds ───────────────────────────────────────────────
@@ -598,7 +606,7 @@ class OrderRepository implements OrderActions {
       _db.transaction(() async {
         final order = await (_db.select(_db.orders)..where((o) => o.id.equals(orderId))).getSingleOrNull();
         if (order == null || order.status != 'paid') {
-          throw const OrderException('Seul un ticket payé peut être remboursé.');
+          throw OrderException(tr('Seul un ticket payé peut être remboursé.'));
         }
         final approver = await _approve(approval);
         final drawerOpen =
@@ -606,7 +614,7 @@ class OrderRepository implements OrderActions {
                   ..where((t) => t.drawerId.equals(drawerId) & t.status.equals('open'))
                   ..limit(1))
                 .getSingleOrNull();
-        if (drawerOpen == null) throw const OrderException('Caisse fermée : ouvrez la caisse avant de rembourser.');
+        if (drawerOpen == null) throw OrderException(tr('Caisse fermée : ouvrez la caisse avant de rembourser.'));
 
         // Net paid per method (a ticket paid half cash, half card is refunded the same way).
         final paid = await (_db.select(_db.payments)..where((p) => p.orderId.equals(orderId))).get();
@@ -684,28 +692,30 @@ class OrderRepository implements OrderActions {
                 ..limit(1))
               .getSingleOrNull();
       if (drawerOpen == null) {
-        throw const OrderException('Caisse fermée : ouvrez la caisse (fond de caisse) avant d’encaisser.');
+        throw OrderException(tr('Caisse fermée : ouvrez la caisse (fond de caisse) avant d’encaisser.'));
       }
       final lines =
           await (_db.select(_db.orderLines)..where((l) => l.orderId.equals(order.id) & l.voided.equals(false))).get();
       final totals = OrderTotals.of(lines.map(amountsOf));
-      if (totals.isEmpty) throw const OrderException('La commande est vide.');
+      if (totals.isEmpty) throw OrderException(tr('La commande est vide.'));
       final remaining = totals.total - await _paid(order.id);
 
       var amount = req.amount;
       if (req.lineIds.isNotEmpty) {
         final chosen = lines.where((l) => req.lineIds.contains(l.id)).toList();
         if (chosen.length != req.lineIds.toSet().length || chosen.any((l) => l.paymentId != null)) {
-          throw const OrderException('Un article choisi est déjà payé ou a été retiré.');
+          throw OrderException(tr('Un article choisi est déjà payé ou a été retiré.'));
         }
         amount = chosen.fold(Money.zero, (sum, l) => sum + lineTotal(amountsOf(l)));
       }
       // 0 DT only closes a ticket that is entirely offered (gift, "Offert").
       if (amount.isNegative || amount > remaining || (amount.isZero && !remaining.isZero)) {
-        throw OrderException('Montant invalide : il reste $remaining à payer.');
+        throw OrderException(tr('Montant invalide : il reste {amount} à payer.', {'amount': remaining}));
       }
       final tendered = req.method == 'card' ? amount : req.tendered;
-      if (tendered < amount) throw OrderException('Montant insuffisant : il manque ${amount - tendered}.');
+      if (tendered < amount) {
+        throw OrderException(tr('Montant insuffisant : il manque {amount}.', {'amount': amount - tendered}));
+      }
       final change = tendered - amount;
 
       final now = _now();
@@ -803,7 +813,7 @@ class OrderRepository implements OrderActions {
   Future<OrderRow> _openOrder(String orderId) async {
     final o =
         await (_db.select(_db.orders)..where((o) => o.id.equals(orderId) & o.status.equals('open'))).getSingleOrNull();
-    if (o == null) throw const OrderException('Ce ticket est déjà fermé.');
+    if (o == null) throw OrderException(tr('Ce ticket est déjà fermé.'));
     return o;
   }
 
@@ -839,7 +849,7 @@ class OrderRepository implements OrderActions {
   /// total must stay at least what was already paid.
   Future<OrderLineRow> _changeableLine(String id) async {
     final line = await (_db.select(_db.orderLines)..where((l) => l.id.equals(id))).getSingle();
-    if (line.paymentId != null) throw const OrderException('Cet article est déjà payé.');
+    if (line.paymentId != null) throw OrderException(tr('Cet article est déjà payé.'));
     return line;
   }
 
@@ -850,14 +860,14 @@ class OrderRepository implements OrderActions {
         await (_db.select(_db.orderLines)..where((l) => l.orderId.equals(orderId) & l.voided.equals(false))).get();
     final total = OrderTotals.of(lines.map(amountsOf)).total;
     if (total + delta < paid) {
-      throw OrderException('Impossible : $paid déjà payé sur ce ticket.');
+      throw OrderException(tr('Impossible : {amount} déjà payé sur ce ticket.', {'amount': paid}));
     }
   }
 
   /// Manager + reason for taking back something already sent / paid.
   Future<String> _approve(Approval? a) async {
-    if (a == null) throw const OrderException('Déjà envoyé en préparation : validation d’un gérant requise.');
-    if (!CancelReasons.labels.containsKey(a.reason)) throw const OrderException('Choisissez le motif.');
+    if (a == null) throw OrderException(tr('Déjà envoyé en préparation : validation d’un gérant requise.'));
+    if (!CancelReasons.labels.containsKey(a.reason)) throw OrderException(tr('Choisissez le motif.'));
     return _manager(a.approvedBy);
   }
 

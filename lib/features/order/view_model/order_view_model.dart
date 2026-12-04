@@ -10,6 +10,7 @@ import '../../floor/view_model/floor_view_model.dart';
 import '../../staff_login/view_model/staff_session.dart';
 import '../data/discounts.dart';
 import '../data/order_repository.dart';
+import '../../../core/i18n/i18n.dart';
 
 final orderRepositoryProvider = Provider<OrderRepository>(
   (ref) => OrderRepository(
@@ -126,9 +127,9 @@ class OrderViewModel extends Notifier<bool> {
   /// A table that is fully paid goes back to the tables screen.
   Future<PaymentResult> pay(PaymentRequest request) async {
     final identity = await ref.read(deviceIdentityProvider.future);
-    if (identity == null) throw const OrderException('Caisse non associée.');
+    if (identity == null) throw OrderException(tr('Caisse non associée.'));
     final id = _orderId;
-    if (id == null) throw const OrderException('Aucune commande en cours.');
+    if (id == null) throw OrderException(tr('Aucune commande en cours.'));
     state = true;
     try {
       final r = await _repo.pay(id, request, deviceCode: identity.deviceCode, drawerId: identity.deviceId);

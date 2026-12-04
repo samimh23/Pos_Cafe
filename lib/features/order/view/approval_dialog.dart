@@ -5,6 +5,7 @@ import '../../../core/db/app_database.dart';
 import '../../../core/staff/staff_repository.dart';
 import '../../staff_login/view_model/staff_session.dart';
 import '../data/discounts.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// Cancelling something sent / refunding: the reason, then a manager's PIN
 /// (or the manager logged in). Null if cancelled.
@@ -38,7 +39,7 @@ Future<String?> askManagerApproval(BuildContext context, WidgetRef ref, {require
   final managers = (ref.read(staffListProvider).value ?? const <StaffRow>[]).where((s) => s.role == 'manager').toList();
   if (managers.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Aucun gérant sur cette caisse : ajoutez-en un dans Kahwti → Personnel.')),
+      SnackBar(content: Text(tr('Aucun gérant sur cette caisse : ajoutez-en un dans Kahwti → Personnel.'))),
     );
     return null;
   }
@@ -73,13 +74,16 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
         setState(() {
           _pin = '';
           _checking = false;
-          _error = 'Code incorrect. Encore $remaining essai${remaining > 1 ? 's' : ''}.';
+          _error =
+              remaining > 1
+                  ? tr('Code incorrect. Encore {n} essais.', {'n': remaining})
+                  : tr('Code incorrect. Encore 1 essai.');
         });
       case PinLocked():
         setState(() {
           _pin = '';
           _checking = false;
-          _error = 'Trop d’essais. Réessayez dans 1 minute.';
+          _error = tr('Trop d’essais. Réessayez dans 1 minute.');
         });
     }
   }
@@ -111,7 +115,7 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
     );
 
     return AlertDialog(
-      title: const Text('Validation d’un gérant'),
+      title: Text(tr('Validation d’un gérant')),
       content: SizedBox(
         width: 340,
         child: Column(
@@ -120,7 +124,7 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
             Text(widget.what, textAlign: TextAlign.center, style: text.titleMedium),
             const SizedBox(height: 12),
             if (_manager == null) ...[
-              const Text('Quel gérant valide ?'),
+              Text(tr('Quel gérant valide ?')),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -136,7 +140,7 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
                 ],
               ),
             ] else ...[
-              Text('Code de ${_manager!.name}'),
+              Text(tr('Code de {name}', {'name': _manager!.name})),
               const SizedBox(height: 8),
               Text('•' * _pin.length, style: text.headlineSmall, key: const Key('approve-dots')),
               SizedBox(
@@ -162,12 +166,12 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler'))),
         if (_manager != null)
           FilledButton(
             key: const Key('approve-ok'),
             onPressed: _pin.length >= 4 && !_checking ? _ok : null,
-            child: const Text('Valider'),
+            child: Text(tr('Valider')),
           ),
       ],
     );

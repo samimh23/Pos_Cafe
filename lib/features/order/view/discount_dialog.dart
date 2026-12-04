@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/order_totals.dart';
 import '../data/discounts.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// "Remise" on [what] (an item, or the whole ticket worth [gross]):
 /// Offert / 10 / 20 / 50 % / other % / amount, and the reason. Returns the request
@@ -79,7 +80,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
         ChoiceChip(key: Key(key), label: Text(label), selected: selected, onSelected: (_) => onTap());
 
     return AlertDialog(
-      title: Text('Remise — ${widget.what}'),
+      title: Text(tr('Remise — {what}', {'what': widget.what})),
       content: SizedBox(
         width: 440,
         child: Column(
@@ -90,7 +91,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                choice('disc-free', 'Offert', _type == DiscountType.free, () => _pick(DiscountType.free, 0)),
+                choice('disc-free', tr('Offert'), _type == DiscountType.free, () => _pick(DiscountType.free, 0)),
                 for (final p in const [10, 20, 50])
                   choice(
                     'disc-p$p',
@@ -98,8 +99,8 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                     _type == DiscountType.percent && _customKind.isEmpty && _value == p * 100,
                     () => _pick(DiscountType.percent, p * 100),
                   ),
-                choice('disc-custom-percent', 'Autre %', _customKind == 'percent', () => _custom_('percent')),
-                choice('disc-custom-amount', 'Montant', _customKind == 'amount', () => _custom_('amount')),
+                choice('disc-custom-percent', tr('Autre %'), _customKind == 'percent', () => _custom_('percent')),
+                choice('disc-custom-amount', tr('Montant'), _customKind == 'amount', () => _custom_('amount')),
               ],
             ),
             if (_customKind.isNotEmpty) ...[
@@ -110,14 +111,14 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                 autofocus: true,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
-                  labelText: _customKind == 'percent' ? 'Pourcentage (%)' : 'Montant (DT)',
+                  labelText: _customKind == 'percent' ? tr('Pourcentage (%)') : tr('Montant (DT)'),
                   border: const OutlineInputBorder(),
                 ),
                 onChanged: _readCustom,
               ),
             ],
             const SizedBox(height: 16),
-            Text('Motif', style: text.titleSmall),
+            Text(tr('Motif'), style: text.titleSmall),
             const SizedBox(height: 6),
             Wrap(
               spacing: 8,
@@ -129,7 +130,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Remise : $discount  ·  à payer : ${widget.gross - discount}',
+              tr('Remise : {discount}  ·  à payer : {due}', {'discount': discount, 'due': widget.gross - discount}),
               key: const Key('disc-preview'),
               style: text.titleMedium,
             ),
@@ -137,7 +138,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler'))),
         FilledButton(
           key: const Key('disc-confirm'),
           onPressed:
@@ -147,7 +148,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
                     DiscountRequest(type: _type, value: _value, reason: _reason!, lineIds: widget.lineIds),
                   )
                   : null,
-          child: const Text('Appliquer'),
+          child: Text(tr('Appliquer')),
         ),
       ],
     );
